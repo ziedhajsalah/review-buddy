@@ -1,6 +1,11 @@
 import { z } from "zod";
+import { en } from "zod/locales";
 import type { DoneResult } from "./types.ts";
 import { MAX_FINDING_REASON } from "./types.ts";
+
+// zod sets its English messages in a module it marks side-effect free, so a
+// bundler may drop that and leave a bare "Invalid input" for the agent.
+z.config(en());
 
 const KeyChange = z.object({ headline: z.string(), detail: z.string() });
 const ReviewFocus = z.object({ summary: z.string(), file: z.string() });
