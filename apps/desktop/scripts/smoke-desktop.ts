@@ -19,7 +19,15 @@
 // (page.evaluate callbacks run in the renderer: DOM types and window.reviewBuddy.)
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -131,7 +139,20 @@ mkdirSync(join(userDataDir, "fake-claude"));
 writeFileSync(fakeClaudeVersion, "2.1.0 (Claude Code)\n");
 writeFileSync(fakeClaude, `#!/bin/sh\ncat "${fakeClaudeVersion}"\n`);
 chmodSync(fakeClaude, 0o755);
-writeFileSync(join(userDataDir, "settings.json"), JSON.stringify({ claudePath: fakeClaude }));
+const fakeCodex = join(userDataDir, "codex.mjs");
+copyFileSync(join(appDir, "src/main/agent/fake-codex.mjs"), fakeCodex);
+chmodSync(fakeCodex, 0o755);
+writeFileSync(
+  join(userDataDir, "scenario.json"),
+  JSON.stringify({ mode: "pong", version: "0.179.0" }),
+);
+writeFileSync(
+  join(userDataDir, "settings.json"),
+  JSON.stringify({
+    claudePath: fakeClaude,
+    providers: { codex: { path: fakeCodex } },
+  }),
+);
 
 // A local copy of a repository (US-19), as a large PR's review leaves it.
 const copyDir = join(userDataDir, "clones", "octo-org", "big-repo.git");
@@ -139,17 +160,24 @@ mkdirSync(copyDir, { recursive: true });
 execFileSync("git", ["init", "--bare", "--quiet", copyDir]);
 writeFileSync(join(copyDir, "review-buddy-used"), new Date().toISOString());
 
-const app: ElectronApplication = await _electron.launch({
-  executablePath: packaged ?? electronPath,
+const executablePath = packaged ?? electronPath;
+const args = [
+  ...(packaged ? [] : [appDir]),
+  // A fresh profile: no saved GitHub token or settings from a real run.
+  `--user-data-dir=${userDataDir}`,
   // Chromium refuses to run as root with its sandbox on (CI containers).
-  args: [
-    ...(packaged ? [] : [appDir]),
-    // A fresh profile: no saved GitHub token or settings from a real run.
-    `--user-data-dir=${userDataDir}`,
-    ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
-  ],
+  ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
+];
+const diagnostic = execFileSync(executablePath, [...args, "--agent-check", "--provider=codex"], {
   cwd: appDir,
+  encoding: "utf8",
+  timeout: 30_000,
 });
+check(
+  diagnostic.includes('"providerId":"codex"') && diagnostic.includes('"answer":"pong"'),
+  "Codex diagnostic launches the chosen CLI and gets pong",
+);
+const app: ElectronApplication = await _electron.launch({ executablePath, args, cwd: appDir });
 const mainLog: string[] = [];
 app.process().stdout?.on("data", (d) => mainLog.push(String(d)));
 
@@ -196,6 +224,14 @@ try {
     ),
   );
   check(rejected, "main rejects an unknown provider ID");
+  const selector = page.getByRole("combobox", { name: "Provider" });
+  await selector.selectOption("codex");
+  await page.getByRole("status", { name: "Codex status" }).getByText("✓ Codex 0.179.0").waitFor();
+  check(
+    (await page.getByLabel("Model", { exact: true }).count()) === 0,
+    "Codex hides model pickers when models are not supported",
+  );
+  await selector.selectOption("claude");
   const claudeStatus = page.getByRole("status", { name: "Claude Code status" });
   await claudeStatus.getByText("Claude Code 2.1.0 is too old", { exact: true }).waitFor();
   check(
