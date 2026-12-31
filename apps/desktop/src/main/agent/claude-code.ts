@@ -12,7 +12,8 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
-import type { ClaudeCodeStatus } from "../../shared/ipc.ts";
+import type { BinaryStatus } from "../../shared/ipc.ts";
+import { ProviderError } from "./provider.ts";
 
 /**
  * Where to look, in order: the PATH, then the usual install folders. Only
@@ -99,7 +100,7 @@ export interface CheckDeps {
 async function checkOne(
   path: string,
   deps: Required<Pick<CheckDeps, "minVersion" | "run">>,
-): Promise<Pick<ClaudeCodeStatus, "state" | "version" | "message">> {
+): Promise<Pick<BinaryStatus, "state" | "version" | "message">> {
   const { stdout, error } = await deps.run(path);
   const version = error ? null : parseClaudeVersion(stdout);
   if (!version) {
@@ -125,7 +126,7 @@ async function checkOne(
  * Finds and checks Claude Code. With a chosen path, only that one. Without,
  * the first candidate that works; if none works, the first one found says why.
  */
-export async function checkClaudeCode(deps: CheckDeps): Promise<ClaudeCodeStatus> {
+export async function checkClaudeCode(deps: CheckDeps): Promise<BinaryStatus> {
   const exists = deps.exists ?? existsSync;
   const run = deps.run ?? runVersion;
   const checkedAt = (deps.now ?? (() => new Date()))().toISOString();
@@ -137,7 +138,7 @@ export async function checkClaudeCode(deps: CheckDeps): Promise<ClaudeCodeStatus
         deps.env ?? process.env,
         deps.home ?? homedir(),
       );
-  let first: ClaudeCodeStatus | undefined;
+  let first: BinaryStatus | undefined;
   for (const path of searched) {
     if (!exists(path)) continue;
     const result = {
@@ -160,32 +161,27 @@ export async function checkClaudeCode(deps: CheckDeps): Promise<ClaudeCodeStatus
   );
 }
 
-/** Thrown when a review cannot start Claude Code; the job shows `message`. */
-export class ClaudeCodeError extends Error {
-  readonly kind = "claude";
-}
-
 export interface ClaudeCodeDeps {
   minVersion: string;
   /** The path chosen in Settings (kept in the app settings). */
   chosen: { get(): Promise<string | undefined>; set(path: string | undefined): Promise<void> };
-  check?: (deps: CheckDeps) => Promise<ClaudeCodeStatus>;
+  check?: (deps: CheckDeps) => Promise<BinaryStatus>;
 }
 
 /** The app's Claude Code: the last check, and checks on request. */
 export class ClaudeCode {
-  #last: ClaudeCodeStatus | undefined;
-  #running: Promise<ClaudeCodeStatus> | undefined;
+  #last: BinaryStatus | undefined;
+  #running: Promise<BinaryStatus> | undefined;
 
   constructor(private readonly deps: ClaudeCodeDeps) {}
 
   /** The last check (one runs if there was none). */
-  async status(): Promise<ClaudeCodeStatus> {
+  async status(): Promise<BinaryStatus> {
     return this.#last ?? this.check();
   }
 
   /** Checks again (calls at the same time share one check). */
-  check(): Promise<ClaudeCodeStatus> {
+  check(): Promise<BinaryStatus> {
     this.#running ??= (async () => {
       try {
         const chosen = await this.deps.chosen.get();
@@ -202,20 +198,22 @@ export class ClaudeCode {
   }
 
   /** Uses this binary from now on (undefined: search again). */
-  async choose(path: string | undefined): Promise<ClaudeCodeStatus> {
+  async choose(path: string | undefined): Promise<BinaryStatus> {
     await this.deps.chosen.set(path);
+    // A review may still be checking the previous override.
+    await this.#running;
     return this.check();
   }
 
   /**
    * Before a review: checks again (it may have been updated or removed) and
-   * answers with the binary to run, or throws a ClaudeCodeError.
+   * answers with the binary to run, or throws a ProviderError.
    */
   async ready(): Promise<{ path: string; version: string }> {
     const status = await this.check();
-    if (status.state !== "ok") {
-      throw new ClaudeCodeError(status.message ?? "Claude Code cannot run.");
+    if (status.state !== "ok" || !status.path || !status.version) {
+      throw new ProviderError(status.message ?? "Claude Code cannot run.");
     }
-    return { path: status.path!, version: status.version! };
+    return { path: status.path, version: status.version };
   }
 }

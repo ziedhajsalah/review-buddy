@@ -14,6 +14,7 @@ import type {
   IpcDoneResult,
   IpcFileContent,
   PostedReview,
+  ProviderSnapshot,
   SavedReviewInfo,
 } from "../shared/ipc.ts";
 import type { DiffFileInfo } from "./github/api-source.ts";
@@ -28,6 +29,7 @@ export type FileSource = Pick<ReviewDataSource, "fileContent">;
 
 /** A PR review as the store keeps (and saves) it. */
 export interface PrReview {
+  provider?: ProviderSnapshot;
   /** `owner/repo#123`. */
   label: string;
   headSha: string;
@@ -50,6 +52,7 @@ interface LoadedReview {
   source: FileSource;
   /** Only the review's own files may be read (source C). */
   allowed: Set<string>;
+  provider?: ProviderSnapshot;
 }
 
 export class ReviewStore {
@@ -66,14 +69,19 @@ export class ReviewStore {
   constructor(private readonly options: ReviewStoreOptions = {}) {}
 
   /** A review that is not saved (the sample). */
-  add(reviewKey: string, review: ResolvedReview, source: FileSource): void {
-    this.#reviews.set(reviewKey, { review, source, allowed: allowedPaths(review) });
+  add(
+    reviewKey: string,
+    review: ResolvedReview,
+    source: FileSource,
+    provider?: ProviderSnapshot,
+  ): void {
+    this.#reviews.set(reviewKey, { review, source, provider, allowed: allowedPaths(review) });
   }
 
   /** A PR review: kept, and saved to disk. Answers with its key. */
   async addPrReview(review: ResolvedReview, source: FileSource, pr: PrReview): Promise<string> {
     const reviewKey = reviewKeyOf(pr.label, pr.headSha);
-    this.add(reviewKey, review, source);
+    this.add(reviewKey, review, source, pr.provider);
     this.#newest.set(pr.label.toLowerCase(), { reviewKey, headSha: pr.headSha });
     this.#prs.set(reviewKey, { label: pr.label, headSha: pr.headSha });
     // Done and the posted review stay with the commit (see ReviewCache.save),
@@ -92,6 +100,7 @@ export class ReviewStore {
         headSha: pr.headSha,
         baseSha: pr.baseSha,
         files: pr.files,
+        provider: pr.provider,
         review,
       });
     } catch (e) {
@@ -180,6 +189,10 @@ export class ReviewStore {
     return this.options.cache?.find(label, headSha);
   }
 
+  providerOf(reviewKey: string): ProviderSnapshot | undefined {
+    return this.#reviews.get(reviewKey)?.provider ?? this.options.cache?.info(reviewKey)?.provider;
+  }
+
   async getReview(reviewKey: unknown): Promise<ResolvedReview> {
     return (await this.#get(reviewKey)).review;
   }
@@ -235,7 +248,7 @@ export class ReviewStore {
     const saved = await this.options.cache?.read(reviewKey);
     if (!saved || !this.options.reopen) throw new Error("unknown review");
     const source = this.options.reopen(saved);
-    this.add(reviewKey, saved.review, source);
+    this.add(reviewKey, saved.review, source, saved.provider);
     return this.#reviews.get(reviewKey)!;
   }
 }

@@ -43,11 +43,12 @@ const bridge: DesktopBridge = {
     markRepoUsed: (fullName) => ipcRenderer.invoke(IPC.githubMarkRepoUsed, fullName),
     pulls: (fullName, page) => ipcRenderer.invoke(IPC.githubPulls, fullName, page),
   },
-  claude: {
-    status: () => ipcRenderer.invoke(IPC.claudeStatus),
-    check: () => ipcRenderer.invoke(IPC.claudeCheck),
-    choose: () => ipcRenderer.invoke(IPC.claudeChoose),
-    search: () => ipcRenderer.invoke(IPC.claudeSearch),
+  agent: {
+    status: () => ipcRenderer.invoke(IPC.agentStatus),
+    select: (id) => ipcRenderer.invoke(IPC.agentSelect, id),
+    check: (id) => ipcRenderer.invoke(IPC.agentCheck, id),
+    choose: (id) => ipcRenderer.invoke(IPC.agentChoose, id),
+    search: (id) => ipcRenderer.invoke(IPC.agentSearch, id),
   },
 };
 

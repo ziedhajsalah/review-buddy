@@ -7,10 +7,9 @@ import type {
 import { fixtureSource } from "../fixture/index.ts";
 import fixture from "../fixture/review.json" with { type: "json" };
 import { PrTooLargeError } from "../github/api-source.ts";
-import type { QueryFn } from "./check.ts";
 import { connectMcp } from "./mcp-test-client.ts";
-import { ALLOWED_TOOLS } from "./review-tools.ts";
-import { chapterTitles, runReview } from "./runner.ts";
+import { ClaudeProvider, chapterTitles, type QueryFn } from "./providers/claude.ts";
+import { type ReviewRunOptions, runReview as runProviderReview } from "./runner.ts";
 
 type Call = (name: string, args?: Record<string, unknown>) => Promise<string>;
 
@@ -48,9 +47,26 @@ function fakeQuery(
 const base = {
   label: "octocat/hello-world#42",
   systemPrompt: "THE DESKTOP PROMPT",
-  pathToClaudeCodeExecutable: "/fake/claude",
-  clientApp: "review-buddy-desktop/test",
 };
+
+function runReview(query: QueryFn, options: ReviewRunOptions) {
+  const provider = new ClaudeProvider(
+    {
+      minVersion: "1.0.0",
+      chosen: { get: async () => undefined, set: async () => {} },
+      check: async () => ({
+        path: "/fake/claude",
+        version: "2.1.311",
+        state: "ok",
+        chosen: false,
+        checkedAt: new Date().toISOString(),
+      }),
+    },
+    "review-buddy-desktop/test",
+    query,
+  );
+  return runProviderReview(provider, options);
+}
 
 describe("runReview", () => {
   test("only the review tools, the desktop prompt, no settings", async () => {
@@ -63,7 +79,11 @@ describe("runReview", () => {
     );
     expect(o.systemPrompt).toBe("THE DESKTOP PROMPT");
     expect(o.tools).toEqual([]);
-    expect(o.allowedTools).toEqual(ALLOWED_TOOLS);
+    expect(o.allowedTools).toEqual([
+      "mcp__review-buddy__get_pr_diff",
+      "mcp__review-buddy__read_file",
+      "mcp__review-buddy__submit_review",
+    ]);
     expect(o.permissionMode).toBe("dontAsk");
     expect(o.settingSources).toEqual([]);
     expect(o.strictMcpConfig).toBe(true);
@@ -101,8 +121,8 @@ describe("runReview", () => {
     expect(result.review!.chapters[0]!.title).toBe(fixture.agent.chapters[0]!.title);
     expect(steps).toEqual([
       "github: Loading octocat/hello-world#42 from GitHub",
-      "reading: Starting Claude",
-      "reading: Claude is reading the PR (test-model)",
+      "reading: Starting Claude Code",
+      "reading: Claude Code is reading the PR (test-model)",
       "reading: Reading the diff",
       "reading: Reading src/retry.ts",
       "checking: Checking the chapters against the diff",
@@ -143,7 +163,8 @@ describe("runReview", () => {
     });
     expect(none).toMatchObject({
       ok: false,
-      error: "Claude finished without submitting a review.",
+      error:
+        "Claude Code finished without submitting a review.\n(Claude Code 2.1.311, /fake/claude)",
       errorKind: "agent",
     });
 
@@ -157,8 +178,8 @@ describe("runReview", () => {
     );
     expect(login).toMatchObject({
       ok: false,
-      error: "Not logged in · Please run /login",
-      errorKind: "claude",
+      error: "Not logged in · Please run /login\n(Claude Code 2.1.311, /fake/claude)",
+      errorKind: "provider",
     });
 
     const turns = await runReview(
@@ -182,8 +203,9 @@ describe("runReview", () => {
     );
     expect(result).toMatchObject({
       ok: false,
-      errorKind: "claude",
-      error: "Claude's usage limit is reached. Try again later.\nAPI Error: 429 rate limited",
+      errorKind: "provider",
+      error:
+        "Claude's usage limit is reached. Try again later.\nAPI Error: 429 rate limited\n(Claude Code 2.1.311, /fake/claude)",
     });
   });
 
@@ -192,7 +214,10 @@ describe("runReview", () => {
       throw new Error("spawn /fake/claude ENOENT");
     };
     const result = await runReview(query, { ...base, source: fixtureSource() });
-    expect(result).toMatchObject({ errorKind: "claude", error: "spawn /fake/claude ENOENT" });
+    expect(result).toMatchObject({
+      errorKind: "provider",
+      error: "spawn /fake/claude ENOENT\n(Claude Code 2.1.311, /fake/claude)",
+    });
   });
 
   test("the review is seen while it is written, chapter by chapter", async () => {
@@ -236,7 +261,7 @@ describe("runReview", () => {
       onProgress: ({ phase, step }) => steps.push(`${phase}: ${step}`),
     });
     expect(steps.filter((s) => s.startsWith("writing"))).toEqual([
-      "writing: Claude is writing the review",
+      "writing: Claude Code is writing the review",
       ...fixture.agent.chapters.map((c, i) => `writing: Writing chapter ${i + 1}: ${c.title}`),
     ]);
   });

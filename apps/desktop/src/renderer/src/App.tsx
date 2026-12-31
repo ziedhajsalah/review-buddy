@@ -2,14 +2,14 @@ import { clearReviewFileState, ReviewViewer } from "@review-buddy/viewer";
 import { Button } from "@review-buddy/viewer/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  type ClaudeCodeStatus,
+  type AgentStatus,
   type DesktopBridge,
   FIXTURE_REVIEW_KEY,
   type GitHubStatus,
   type RepoSummary,
   type ReviewJobStatus,
 } from "../../shared/ipc.ts";
-import { ClaudeCodeSettings, claudeBlocked } from "./ClaudeCodeSettings.tsx";
+import { AgentSettings, agentBlocked } from "./AgentSettings.tsx";
 import { GitHubSettings } from "./GitHubSettings.tsx";
 import { ipcReviewApi } from "./ipc-review-api.ts";
 import { LocalCopies } from "./LocalCopies.tsx";
@@ -53,9 +53,13 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
   const [jobs, setJobs] = useState<ReviewJobStatus[]>([]);
   const [view, setView] = useState<View>({ kind: "sample" });
   const [startError, setStartError] = useState<string | undefined>();
-  // The installed Claude Code (US-21); null until main's first check is back.
-  const [claude, setClaude] = useState<ClaudeCodeStatus | null>(null);
-  const blocked = claudeBlocked(claude);
+  // The registered providers; null until main's first check is back.
+  const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const blocked = agentBlocked(agent);
+  const providerName =
+    agent?.providers.find((p) => p.id === agent.activeProvider)?.name ??
+    agent?.activeProvider ??
+    "Review agent";
 
   const refreshGitHub = useCallback(() => {
     bridge.github.status().then(setGitHub, () => {});
@@ -80,13 +84,12 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
   // Main sends the job list on every change (US-15): no polling.
   useEffect(() => bridge.review.onJobs(setJobs), [bridge]);
 
-  // Main checks Claude Code at start and before each review: a review that
-  // failed for Claude reads the newest check.
-  const claudeFailures = jobs.filter((j) => j.errorKind === "claude").length;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new "claude" failure reads it again
+  // Refresh the banner when a preflight check fails.
+  const providerFailures = jobs.filter((j) => j.errorKind === "provider").at(-1)?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new "provider" failure reads it again
   useEffect(() => {
-    bridge.claude.status().then(setClaude, () => {});
-  }, [bridge, claudeFailures]);
+    bridge.agent.status().then(setAgent, () => {});
+  }, [bridge, providerFailures]);
 
   const job = view.kind === "job" ? jobs.find((j) => j.id === view.id) : undefined;
   // The repository a review opened last: main marked it used (US-13).
@@ -131,7 +134,7 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
   const reviewTab = view.kind === "review" ? view.pr : (job?.pr ?? "Sample review");
 
   /**
-   * Queues reviews; `follow` shows the first one; `fresh` runs Claude even if
+   * Queues reviews; `follow` shows the first one; `fresh` runs the active provider even if
    * a review of the PR's head is saved. Resolves with the errors, if any.
    */
   const startReviews = async (prs: string[], follow: boolean, fresh = false) => {
@@ -240,7 +243,7 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
             <span className="font-semibold">Reviews cannot run.</span> {blocked}
           </span>
           <Button size="sm" variant="outline" onClick={openSettings}>
-            Claude Code settings
+            {providerName} settings
           </Button>
         </div>
       ) : null}
@@ -267,6 +270,7 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
               bridge={bridge.github}
               repo={repo}
               jobs={jobs}
+              providerName={providerName}
               blocked={blocked}
               onReview={(numbers, follow, fresh) =>
                 startReviews(
@@ -297,7 +301,7 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
             onStatus={setGitHub}
             onClose={() => setScreen(back)}
           >
-            <ClaudeCodeSettings bridge={bridge.claude} status={claude} onStatus={setClaude} />
+            <AgentSettings bridge={bridge.agent} agent={agent} onStatus={setAgent} />
             <SavedReviews bridge={bridge.review} onDeleted={savedDeleted} />
             <LocalCopies bridge={bridge.review} />
           </GitHubSettings>
