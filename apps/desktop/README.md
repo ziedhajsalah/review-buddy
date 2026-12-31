@@ -47,8 +47,12 @@ that needs the Electron binary and a display.
 - **Linux without a display** (CI, containers): run under `xvfb-run -a`. As
   root, Chromium needs `--no-sandbox`: `pnpm --filter desktop dev --noSandbox`.
   The smoke test adds that flag by itself when it runs as root.
-- **Smoke test runtime:** Node ≥ 22.18 (it runs a `.ts` file directly). It
-  does not run on Bun: Playwright's Electron launch hangs there.
+- **Smoke test runtime:** Node ≥ 22.18 (it runs a `.ts` file directly) or
+  Bun 1.5 (`bun scripts/smoke-desktop.ts`, after a build). On older Bun
+  versions, Playwright's Electron launch hung.
+- **Without Node:** `bun --bun run dev` (also `build`, `start`), run in
+  `apps/desktop`, uses Bun for the tooling. The app itself always runs on the
+  Node inside Electron; its main process cannot run on Bun.
 
 ## Install the app
 
