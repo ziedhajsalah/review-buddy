@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BinaryStatus } from "../../shared/ipc.ts";
+import type { ClaudeCodeStatus } from "../../shared/ipc.ts";
 import {
   ClaudeCode,
   checkClaudeCode,
@@ -175,7 +175,7 @@ describe.skipIf(process.platform === "win32")("checkClaudeCode with fake claude 
 });
 
 describe("ClaudeCode", () => {
-  const status = (state: BinaryStatus["state"], path?: string): BinaryStatus => ({
+  const status = (state: ClaudeCodeStatus["state"], path?: string): ClaudeCodeStatus => ({
     state,
     path,
     version: state === "ok" ? "2.1.311" : undefined,
@@ -185,7 +185,7 @@ describe("ClaudeCode", () => {
     checkedAt: NOW().toISOString(),
   });
 
-  const setup = (states: BinaryStatus[]) => {
+  const setup = (states: ClaudeCodeStatus[]) => {
     let chosenPath: string | undefined;
     const seen: (string | undefined)[] = [];
     const claude = new ClaudeCode({
@@ -217,11 +217,11 @@ describe("ClaudeCode", () => {
     expect(seen).toHaveLength(1);
   });
 
-  test("ready checks again: the path and version, or a 'provider' error with the message", async () => {
+  test("ready checks again: the path and version, or a 'claude' error with the message", async () => {
     const { claude } = setup([status("ok", "/a/claude"), status("too-old", "/a/claude")]);
     expect(await claude.ready()).toEqual({ path: "/a/claude", version: "2.1.311" });
     const error = await claude.ready().catch((e: Error & { kind?: string }) => e);
-    expect(error).toMatchObject({ message: "too-old: do this", kind: "provider" });
+    expect(error).toMatchObject({ message: "too-old: do this", kind: "claude" });
     expect((await claude.status()).state).toBe("too-old");
   });
 

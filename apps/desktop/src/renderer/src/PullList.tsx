@@ -98,16 +98,14 @@ export function PullList({
   onOpenSettings,
   onBack,
   blocked,
-  providerName,
 }: {
   bridge: GitHubBridge;
   repo: RepoSummary;
   jobs: ReviewJobStatus[];
-  /** Why no review can run (no usable provider): Review buttons are off. */
+  /** Why no review can run (no usable Claude Code, US-21): Review buttons are off. */
   blocked?: string;
-  providerName: string;
   /**
-   * Starts reviews of these PRs (`fresh`: run the active provider even if the head has a
+   * Starts reviews of these PRs (`fresh`: run Claude even if the head has a
    * saved review); resolves with what went wrong, if anything.
    */
   onReview: (numbers: number[], follow: boolean, fresh?: boolean) => Promise<string | undefined>;
@@ -260,7 +258,6 @@ export function PullList({
                 onToggle={() => toggle(pull.number)}
                 onReview={(fresh) => void review([pull.number], true, fresh)}
                 blocked={blocked}
-                providerName={providerName}
                 onOpenReview={onOpenReview}
                 onFollow={onFollow}
                 onStop={onStop}
@@ -299,12 +296,10 @@ function PullRow({
   onFollow,
   onStop,
   blocked,
-  providerName,
 }: {
   pull: PullSummary;
   row: PullRowState;
   blocked?: string;
-  providerName: string;
   selected: boolean;
   onToggle: () => void;
   onReview: (fresh: boolean) => void;
@@ -377,7 +372,7 @@ function PullRow({
             </span>
             <Badge className="font-normal">Reviewing…</Badge>
             <span className="font-mono text-[0.7rem] tabular-nums text-muted-foreground">
-              {job.providerName} · {PHASES.find((p) => p.phase === job.phase)?.short ?? "starting"}
+              {PHASES.find((p) => p.phase === job.phase)?.short ?? "starting"}
               {job.startedAt !== undefined ? ` · ${elapsed(now - job.startedAt)}` : ""}
             </span>
             <Button
@@ -392,7 +387,7 @@ function PullRow({
         ) : job ? (
           <>
             <Badge variant="outline" className="font-normal text-muted-foreground">
-              Queued · {job.providerName}
+              Queued
             </Badge>
             <Button
               variant="ghost"
@@ -456,7 +451,7 @@ function PullRow({
                     variant="ghost"
                     size="sm"
                     aria-label={`Run the review of #${n} again`}
-                    title={blocked ?? `Run ${providerName} again on this commit`}
+                    title={blocked ?? "Run Claude again on this commit"}
                     disabled={!!blocked}
                     onClick={() => onReview(true)}
                   >

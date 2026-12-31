@@ -1,29 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import type { ReviewDataSource } from "@review-buddy/core/source";
 import { loadFixtureReview } from "../fixture/index.ts";
 import type { GitHubApiSource, PrRef } from "../github/api-source.ts";
 import { PrTooLargeError } from "../github/api-source.ts";
 import { ReviewStore } from "../reviews.ts";
-import { ProviderError } from "./provider.ts";
+import { ClaudeCodeError } from "./claude-code.ts";
 import { MAX_FINISHED, MAX_RUNNING, type ReviewJobDeps, ReviewJobs } from "./review-job.ts";
-import type { ReviewProgress, ReviewRunResult } from "./runner.ts";
+import type { ReviewRunResult } from "./runner.ts";
 
 const HEAD = "7e8e70534d5fdb0a8ef1a5a0bf8407774b007b00";
 const FAILED: ReviewRunResult = { ok: false, warnings: [], submissions: 0, durationMs: 0 };
-
-type Run = (
-  source: ReviewDataSource,
-  label: string,
-  progress: (p: ReviewProgress) => void,
-  signal: AbortSignal,
-) => Promise<ReviewRunResult>;
-const snapshot = { providerId: "claude", providerName: "Claude Code" } as const;
 
 /**
  * Jobs over a fake PR and agent. One job runs at a time unless `maxRunning`
  * says otherwise, so queue tests read simply; the clock is fixed at 1000.
  */
-async function setup(run?: Run, more: Partial<ReviewJobDeps> = {}) {
+async function setup(run?: ReviewJobDeps["run"], more: Partial<ReviewJobDeps> = {}) {
   const { review, source } = await loadFixtureReview();
   const store = new ReviewStore();
   const opened: PrRef[] = [];
@@ -42,15 +33,12 @@ async function setup(run?: Run, more: Partial<ReviewJobDeps> = {}) {
         files: async () => [{ path: "src/retry.ts", changeType: "modified", binary: false }],
       } satisfies GitHubApiSource;
     },
-    systemPrompt: "test",
-    providers: {
-      snapshot: () => snapshot,
-      runReview: async (_id, { source, label, onProgress, signal }) => {
-        if (run) return run(source, label, onProgress!, signal!);
-        onProgress!({ phase: "reading", step: "Reading the diff" });
+    run:
+      run ??
+      (async (_source, _label, onProgress) => {
+        onProgress({ phase: "reading", step: "Reading the diff" });
         return { ok: true, review, warnings: ["a note"], submissions: 1, durationMs: 5 };
-      },
-    },
+      }),
     log: (line) => logs.push(line),
     onChange: () => changes.push(jobs.jobs()),
     maxRunning: 1,
@@ -65,7 +53,7 @@ async function setup(run?: Run, more: Partial<ReviewJobDeps> = {}) {
 function heldRuns() {
   const waiting = new Map<string, () => void>();
   const started: string[] = [];
-  const run: Run = (_s, label, _p, signal) =>
+  const run: ReviewJobDeps["run"] = (_s, label, _p, signal) =>
     new Promise((resolve) => {
       started.push(label);
       const done = () => resolve({ ...FAILED, error: `${label} failed` });
@@ -89,7 +77,6 @@ describe("ReviewJobs", () => {
     const started = jobs.start("https://github.com/octocat/hello-world/pull/42");
     // Nothing before it: it runs at once.
     expect(started).toEqual({
-      ...snapshot,
       id: 1,
       pr: "octocat/hello-world#42",
       state: "running",
@@ -102,7 +89,6 @@ describe("ReviewJobs", () => {
     const key = "octocat/hello-world#42@7e8e70534d5f";
     expect(jobs.jobs()).toEqual([
       {
-        ...snapshot,
         id: 1,
         pr: "octocat/hello-world#42",
         state: "done",
@@ -117,7 +103,6 @@ describe("ReviewJobs", () => {
     expect(await store.getReview(key)).toBe(review);
     expect(store.newestFor("OctoCat/Hello-World#42")).toEqual({ reviewKey: key, headSha: HEAD });
     expect(JSON.parse(logs[0]!)).toEqual({
-      ...snapshot,
       pr: "octocat/hello-world#42",
       ok: true,
       warnings: 1,
@@ -228,20 +213,20 @@ describe("ReviewJobs", () => {
     const { jobs } = await setup(async () => ({
       ...FAILED,
       error: "Claude is not signed in.",
-      errorKind: "provider",
+      errorKind: "claude",
     }));
     jobs.start("octocat/hello-world#3");
     await jobs.whenIdle();
     expect(jobs.jobs()[0]).toMatchObject({
-      errorKind: "provider",
+      errorKind: "claude",
       error: "Claude is not signed in.",
     });
   });
 
-  test("no usable Claude Code: a 'provider' failure with what to do; a saved review still opens", async () => {
+  test("no usable Claude Code: a 'claude' failure with what to do; a saved review still opens", async () => {
     let runs = 0;
     const { jobs, review } = await setup(async () => {
-      if (runs++ > 0) throw new ProviderError("Claude Code 2.1.200 is too old for this app.");
+      if (runs++ > 0) throw new ClaudeCodeError("Claude Code 2.1.200 is too old for this app.");
       return { ok: true, review, warnings: [], submissions: 1, durationMs: 5 };
     });
     jobs.start("octocat/hello-world#42");
@@ -251,7 +236,7 @@ describe("ReviewJobs", () => {
     expect(jobs.jobs()[1]).toMatchObject({
       state: "failed",
       error: "Claude Code 2.1.200 is too old for this app.",
-      errorKind: "provider",
+      errorKind: "claude",
     });
     // Opening the saved review of this head needs no Claude Code.
     jobs.start("octocat/hello-world#42");
@@ -396,7 +381,7 @@ describe("ReviewJobs", () => {
     expect(jobs.jobs()[1]).toMatchObject({
       state: "done",
       reviewKey: "octocat/hello-world#42@7e8e70534d5f",
-      steps: ["Opened the saved review of this commit by Claude Code"],
+      steps: ["Opened the saved review of this commit"],
     });
     expect(JSON.parse(logs[1]!)).toMatchObject({ pr: "octocat/hello-world#42", cached: true });
 

@@ -3,7 +3,7 @@
  * `maxRunning` at once (2 by default), started in start order. Each job
  * parses the PR, opens it, runs the agent, and adds the result to the
  * ReviewStore (which saves it) so the viewer can load it. A PR whose current
- * head already has a saved review opens that one, without an agent, unless the
+ * head already has a saved review opens that one, without Claude, unless the
  * job asks for a fresh run (US-16). Every change (a new job, a step, an
  * end) calls `onChange`; main sends the list to the renderer.
  *
@@ -13,11 +13,10 @@ import type { ReviewJobStatus } from "../../shared/ipc.ts";
 import { type GitHubApiSource, type PrRef, PrTooLargeError } from "../github/api-source.ts";
 import { parsePrArg } from "../github/pr-check.ts";
 import type { ReviewStore } from "../reviews.ts";
-import type { ProviderRegistry } from "./registry.ts";
 import type { ReviewProgress, ReviewRunResult } from "./runner.ts";
 
 const MAX_STEPS = 50;
-/** Reviews that run at the same time: each is a local CLI process. */
+/** Reviews that run at the same time: each is a Claude Code process. */
 export const MAX_RUNNING = 2;
 
 export interface ReviewJobDeps {
@@ -32,8 +31,12 @@ export interface ReviewJobDeps {
     signal: AbortSignal,
     onProgress: (progress: ReviewProgress) => void,
   ): Promise<GitHubApiSource>;
-  providers: Pick<ProviderRegistry, "snapshot" | "runReview">;
-  systemPrompt: string;
+  run(
+    source: GitHubApiSource,
+    label: string,
+    onProgress: (progress: ReviewProgress) => void,
+    signal: AbortSignal,
+  ): Promise<ReviewRunResult>;
   /** One line per finished run (the app logs it to the console). */
   log?(line: string): void;
   /** The job list changed. */
@@ -85,13 +88,7 @@ export class ReviewJobs {
       );
     }
     const job: Job = {
-      status: {
-        id: this.#nextId++,
-        pr,
-        ...this.deps.providers.snapshot(),
-        state: "queued",
-        steps: [],
-      },
+      status: { id: this.#nextId++, pr, state: "queued", steps: [] },
       ref,
       abort: new AbortController(),
       fresh,
@@ -187,7 +184,7 @@ export class ReviewJobs {
   async #run(job: Job): Promise<void> {
     const { ref, abort } = job;
     const { signal } = abort;
-    const { pr: label, providerId, providerName } = job.status;
+    const label = job.status.pr;
     const onProgress = ({ phase, step }: ReviewProgress) => {
       job.status.phase = phase;
       job.status.steps = [...job.status.steps, step].slice(-MAX_STEPS);
@@ -208,20 +205,11 @@ export class ReviewJobs {
       job.status.headSha = source.headSha;
       const saved = job.fresh ? undefined : this.deps.store.find(label, source.headSha);
       if (saved) {
-        job.status.cached = true;
-        job.status.savedProvider = this.deps.store.providerOf(saved);
-        const by = job.status.savedProvider ? ` by ${job.status.savedProvider.providerName}` : "";
-        onProgress({ phase: "checking", step: `Opened the saved review of this commit${by}` });
+        onProgress({ phase: "checking", step: "Opened the saved review of this commit" });
         reviewKey = saved;
         result = { ok: true, warnings: [], submissions: 0, durationMs: 0, cached: true };
       } else {
-        result = await this.deps.providers.runReview(providerId, {
-          source,
-          label,
-          systemPrompt: this.deps.systemPrompt,
-          onProgress,
-          signal,
-        });
+        result = await this.deps.run(source, label, onProgress, signal);
         const files = result.review ? await source.files() : [];
         // Stopped means stopped, even after a submission: the user asked for no review.
         if (result.review && !signal.aborted) {
@@ -232,7 +220,6 @@ export class ReviewJobs {
             label,
             headSha: source.headSha,
             baseSha: source.baseSha,
-            provider: { providerId, providerName },
             files,
           });
         }
@@ -259,10 +246,7 @@ export class ReviewJobs {
         };
     this.#prune();
     const { review: _review, ...summary } = result;
-    const provider = result.cached ? job.status.savedProvider : { providerId, providerName };
-    this.deps.log?.(
-      JSON.stringify({ pr: label, ...provider, ...summary, warnings: result.warnings.length }),
-    );
+    this.deps.log?.(JSON.stringify({ pr: label, ...summary, warnings: result.warnings.length }));
   }
 }
 

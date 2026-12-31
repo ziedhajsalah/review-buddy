@@ -8,8 +8,8 @@ instead of HTTP. Plan and stories: `docs/DESIGN-desktop-app-shared-code.md`,
 **Status (US-08 to US-17):** the app opens on your GitHub repositories (see
 "Repositories"). Pick one to see its open PRs (see "Pull requests") and
 review one or several of them (or type any `owner/repo#123` or PR URL in the
-top bar): main reads each PR from the GitHub API (see "Reading a PR"), the selected local CLI
-reviews it with your existing login (see "Reviewing a PR"), and the viewer
+top bar): main reads each PR from the GitHub API (see "Reading a PR"), Claude
+reviews it with your Claude login (see "Reviewing a PR"), and the viewer
 shows the result. You see each review's progress as it runs, can stop it,
 and can try again after a failure. The "Sample review" tab shows a fixed review
 (`src/main/fixture/review.json`) until you follow a review. The settings view
@@ -29,7 +29,7 @@ pnpm --filter desktop start    # run the built app (out/)
 pnpm --filter desktop smoke    # build, then drive the real app with Playwright
 pnpm --filter desktop test     # unit tests (bun)
 pnpm --filter desktop typecheck
-pnpm --filter desktop agent-check  # check the selected provider from main (dev mode)
+pnpm --filter desktop agent-check  # one Agent SDK query from main (dev mode)
 pnpm --filter desktop review-e2e   # build, then one real agent review in the app (costs tokens)
 pnpm --filter desktop package  # unpacked app for this OS in release/ (electron-builder --dir)
 pnpm --filter desktop dist     # installer for this OS in release/ (see "Install the app")
@@ -67,10 +67,10 @@ pnpm --filter desktop dist      # or, from the root: pnpm dist:desktop
 
 **Before the first review**, on that computer:
 
-- **Claude Code / Antigravity:** install your chosen CLI and log in once
-  (`claude /login` for Claude Code, or `agy login` for Antigravity). The app
-  runs your installed CLI with that login — neither binary is shipped in the
-  installers. Check it with `--agent-check [--provider=<id>]` (below).
+- **Claude Code:** install it and log in once (`claude /login` in a
+  terminal). The app runs your installed Claude Code (US-21), with that
+  login; it must be at least the version of the app's Agent SDK (see
+  "Claude Code" below). Check it with `--agent-check` (below).
 - **GitHub:** nothing if `gh auth login` was done; otherwise paste a token in
   the app's settings (see "GitHub login").
 
@@ -132,10 +132,10 @@ electron-builder makes the `.icns` and `.ico` from the PNG.
 
 ```
 src/main/       # Electron main (Node): window, app:// protocol, IPC handlers, review store + saved reviews
-src/main/agent/ # provider registry, local CLI adapters, --agent-check, shared review tools, runner and queue
+src/main/agent/ # Agent SDK: the installed Claude Code (find + version check), --agent-check, the review tools, runner and job
 src/main/github/ # GitHub login (gh CLI token, pasted token in safeStorage), repo and PR lists, GitHubApiSource, local copies for large PRs
-src/preload/    # exposes window.reviewBuddy = { review, github, agent }; built as CommonJS
-src/renderer/   # App shell (top bar, tabs) + repo and PR lists + <ReviewViewer api={ipcReviewApi(...)} /> + settings (GitHub, review agent, saved reviews, local copies)
+src/preload/    # exposes window.reviewBuddy = { review, github, claude }; built as CommonJS
+src/renderer/   # App shell (top bar, tabs) + repo and PR lists + <ReviewViewer api={ipcReviewApi(...)} /> + settings (GitHub, Claude Code, saved reviews, local copies)
 src/shared/     # the IPC contract (channel names + types), used by all three
 scripts/        # smoke-desktop.ts (no Claude), review-e2e.ts (the real agent)
 electron-builder.yml  # packaging: installers per OS, without the SDK's Claude Code binary
@@ -313,8 +313,9 @@ looked up in the index. A missing or damaged file is dropped.
 - **One review per PR head.** Reviewing the same head again replaces it.
 - **Opening a PR:** **Open review** on a **Reviewed** row shows the saved
   review at once. Starting a review of a PR (from the list or the top bar)
-  whose current head has a saved review opens it without running an agent.
-  **Run again** on the row forces a new run.
+  whose current head has a saved review opens that review instead of running
+  Claude ("Opened the saved review of this commit"); **Run again** on the
+  row forces a new run.
 - **Out of date:** when the PR's head moved since its newest saved review,
   the row says **Outdated review**. Opening it shows a bar: "This review is
   for an older commit … has new commits since", with **Review again**.
@@ -332,7 +333,7 @@ it (`ReviewApi.afterDone: "keep"`): the review stays open, the button shows
 (`doneAt` in the index): the PR list shows **Done ✓** instead of
 **Reviewed**, and the review opens with "You marked this review done …".
 Viewed files and Done belong to the commit: reviewing the same commit again
-(**Run again**) replaces only the agent's text and keeps both. **Done ✓** stays
+(**Run again**) replaces only Claude's text and keeps both. **Done ✓** stays
 on every chapter of the open review.
 
 **Tests:** `review-cache.test.ts` (save, reload, newest, replace, delete,
@@ -510,7 +511,7 @@ pnpm --filter desktop dev -- --review-pr=owner/repo#123
 ```
 
 Each review is a job in main (`src/main/agent/review-job.ts`). **Two run at
-a time** (`MAX_RUNNING`: each runs its own CLI process); the others wait and
+a time** (`MAX_RUNNING`: each is a Claude Code process); the others wait and
 start in the order they were queued. A PR that is already queued or running
 cannot be queued again. Main keeps the last 20 finished jobs for the
 renderer, and every review in its store.
@@ -522,18 +523,18 @@ poll. Each running job has a **phase**:
 | Phase | What happens | Steps you see |
 |---|---|---|
 | `github` | main reads the PR, its merge base and its diff | "Loading owner/repo#1 from GitHub" |
-| `reading` | The agent starts and reads the diff and files | "Reading the diff (part 1 of 2)", "Reading src/a.ts" |
-| `writing` | The agent streams `submit_review`, when supported | "Writing chapter 2: <its title>" |
+| `reading` | Claude starts and reads the diff and files | "Reading the diff (part 1 of 2)", "Reading src/a.ts" |
+| `writing` | Claude writes the `submit_review` call | "Writing chapter 2: <its title>" |
 | `checking` | the app resolves the chapters' anchors against the diff | "Review submitted with 1 resolution note(s)" |
 
-Claude Code reports writing progress live. Its adapter asks the SDK for streamed output
+"Writing" is seen live: the run asks the SDK for streamed output
 (`includePartialMessages`) and reads the chapter titles from the
 `submit_review` input while Claude writes it. The review tab shows the four
 phases, the current step, the time, and all steps on demand. If Claude
 resubmits after resolution notes, the phase goes back to "writing".
 
-**Stop** cancels the GitHub requests and the provider run, and a stopped run
-shows no review, even if the agent had already submitted one; on a queued job it
+**Stop** cancels the GitHub requests and the Claude run, and a stopped run
+shows no review, even if Claude had already submitted one; on a queued job it
 takes it out of the queue. Once the review is being saved, Stop is too late
 (like Stop on a finished job): that save may replace a saved review of the
 same commit (**Run again**), and undoing it would lose that one and its Done.
@@ -545,19 +546,18 @@ helps, what to do:
 |---|---|---|
 | `github` | not signed in, not found, no access, GitHub unreachable, a diff that does not match the PR | "Could not read owner/repo#1 from GitHub" |
 | `too-large` | GitHub sends no diff (406 `too_large`) and the local copy failed (no git, no network, no access) | "owner/repo#1 is too large for the GitHub API, and the local copy failed" |
-| `provider` | The selected CLI cannot start or reports a service or account error, e.g. not signed in (`authentication_failed`: "Run `claude /login`"), billing, rate limit, overloaded, … | "Claude Code could not review owner/repo#1" |
-| `agent` | The CLI ran but no review came out (out of turns, timed out, gave up) | "Claude Code did not finish the review of owner/repo#1" |
+| `claude` | Claude Code cannot start, or Claude reports an error code: not signed in (`authentication_failed`: "Run `claude /login`"), billing, rate limit, overloaded, … | "Claude could not review owner/repo#1" |
+| `agent` | Claude ran but no review came out (out of turns, timed out, gave up) | "Claude did not finish the review of owner/repo#1" |
 | `stopped` | you pressed Stop | "The review of owner/repo#1 was stopped" |
 
 **Try again** starts the same PR as a new job and follows it. The console gets
-one `[review-buddy] review-run {…}` line per run, with provider attribution and the
-number of resolution notes. Turns and cost appear when reported.
+one `[review-buddy] review-run {…}` line per run, with the turns, cost and
+number of resolution notes.
 
-**What the agent can do.** The runner supplies the desktop prompt
-(`packages/core/prompts/review-desktop.md`) and three per-run tools
-(`src/main/agent/review-tools.ts`). Each tool advertises a JSON schema and
-validates its arguments inside `execute`, including calls from transports
-that pass raw JSON.
+**What the agent can do** (`src/main/agent/runner.ts`). Agent SDK `query()`
+with the desktop prompt (`packages/core/prompts/review-desktop.md`) as the
+system prompt, and three tools from an in-process MCP server
+(`src/main/agent/review-tools.ts`):
 
 | Tool | What it does |
 |---|---|
@@ -565,7 +565,7 @@ that pass raw JSON.
 | `read_file` | One of the PR's files at the head or the base, with line numbers, in windows. A line over 2,000 characters (minified code) is cut, with a note. Other paths are refused. |
 | `submit_review` | `validateAgentReview` → `resolveReview` against the same diff string, then answers with the resolution notes so the agent can fix its anchors. At most 3 submissions (the first + 2 fixes, as the prompt says); the app shows the last one. |
 
-In the Claude Code adapter, `tools: []` turns off every built-in tool (no shell, no file
+Nothing else: `tools: []` turns off every built-in tool (no shell, no file
 read or write, no web), only the three tools are allowed (`permissionMode:
 "dontAsk"`), no settings files are read (`settingSources: []`, so no
 CLAUDE.md, hooks or your own MCP servers), and it runs in a temp folder with
@@ -574,7 +574,7 @@ no saved session. The input schema of `submit_review` is the shared
 so it is converted with `z.fromJSONSchema`; a test checks that the schema the
 agent sees is the shared one.
 
-The PR's metadata and diff are read **before** the CLI starts (from the local
+The PR's metadata and diff are read **before** Claude starts (from the local
 copy for a PR too large for the API), so a PR that cannot be read fails
 without spending tokens.
 
@@ -582,7 +582,6 @@ without spending tokens.
 
 ```bash
 pnpm --filter desktop review-e2e        # on Linux without a display: under xvfb-run -a
-node scripts/review-e2e.ts --provider=claude   # select a provider in the isolated test profile
 node scripts/review-e2e.ts --executable release/linux-unpacked/review-buddy   # packaged
 node scripts/review-e2e.ts --too-large   # GitHub refuses the diff: the local copy (git + network)
 ```
@@ -595,34 +594,6 @@ and that the PR list then shows #28 as **Reviewed**. It also checks that the
 streamed "Writing chapter 1: …" step came. It passed in dev and in a
 packaged Linux build: about 15–25 s, 4 turns, a few cents, no resolution
 notes. Use `--screenshots <dir>` to keep two screenshots.
-
-## Review providers
-
-**Settings → Review agent** selects the CLI for new jobs. Claude Code is
-the default; **Antigravity** (`agy acp`) is also registered in this build.
-The selection is saved as `activeProvider` in `settings.json`. Main records the provider ID
-and display name when a job enters the queue. Changing the selection affects
-future jobs, including **Run again**. A missing provider fails with a
-`provider` error. The app never sends the PR to a different provider.
-
-A saved review opens without a CLI readiness check. There is one review per
-PR head across providers. **Run again** replaces that review while keeping
-viewed files, Done and posted state. New entries record the provider that
-made the review. Older entries remain readable without attribution.
-
-To add a CLI, implement `AgentProvider` from `src/main/agent/provider.ts` in
-`src/main/agent/providers/` and register it in `createProviders` in main.
-The adapter owns discovery, its optional minimum version, the diagnostic
-check and transport. Use `settings.providerPath(id)` for executable overrides.
-The registry validates IDs from `window.reviewBuddy.agent`. Only main can
-open the executable picker. Windows accepts native executables (`.exe`).
-
-`runner.ts` loads the PR and diff, calls `ready()` on a cache miss, then
-passes the prompt, tools, progress callback and abort controller to
-`runReview`. Honor cancellation and expose only these tools. Report the
-actual model via `onModel` before submission when available. The review uses
-the provider ID otherwise. The last valid submission survives a later CLI
-error. An explicit Stop discards the run.
 
 ## Claude (Agent SDK)
 
@@ -644,9 +615,9 @@ The app does not ship Claude Code: it runs the one you installed
   which is why the folders are searched too. Relative PATH entries (`.`,
   `node_modules/.bin`) are skipped: the review runs Claude Code in another
   folder, where they point elsewhere. Elsewhere: Settings →
-  **Review agent** → **Choose…**. Main opens the file dialog and saves the path
-  as `providers.claude.path` in `settings.json`. It also reads legacy `claudePath`.
-  **Search for it instead** clears both locations. On Windows, choose `claude.exe`: an
+  **Claude Code** → **Choose…** (a file dialog in main; the path is kept in
+  `settings.json` as `claudePath`, and only that binary is checked).
+  **Search for it instead** forgets it. On Windows, choose `claude.exe`: an
   npm `.cmd` shim cannot be started without a shell.
 - **Version.** `claude --version` (`2.1.311 (Claude Code)`) must be at least
   the Claude Code version of the app's Agent SDK (`claudeCodeVersion` in the
@@ -661,15 +632,13 @@ The app does not ship Claude Code: it runs the one you installed
   why ("Claude Code 2.1.200 is too old for this app (needs 2.1.296 or
   newer). Run `claude update`, then press Check again."), with a button to
   the settings, and the Review buttons are off with the same reason. A
-  review that fails the check before its run ends with the `provider` error
+  review that fails the check before its run ends with the `claude` error
   kind and that message. The Settings card shows the path, the version, the
   state, and where the app looked; when nothing is found it links to the
   install page.
 - **A failed run** names the Claude Code it used: "(Claude Code 2.1.311,
   /path/to/claude)".
-- **`--agent-check`** uses the active provider. Add `--provider=claude` to
-  override it for this check only. The JSON includes `providerId` and, for
-  Claude Code, `claudePath` and `claudeCodeVersion`.
+- **`--agent-check`** reports `claudePath` and `claudeCodeVersion`.
 
 **What was checked (US-21).** On Linux: unit tests with fake `claude`
 scripts (found, missing, too old, an old one before a new one, another
@@ -731,47 +700,6 @@ simulated with a fake API that answers 401; it gives the error above.
 Anthropic API key once, keep it with Electron `safeStorage` (encrypted by the
 OS keychain), and pass it to the SDK as `env.ANTHROPIC_API_KEY`. It is not
 built, because the login works.
-
-## Antigravity (`agy acp`)
-
-The desktop app also registers **Antigravity** (`src/main/agent/providers/antigravity.ts`),
-using your locally installed `agy` CLI and existing Google / Workspace /
-Enterprise login (`agy login`):
-
-- **Finding it.** Absolute `PATH` entries first, then `~/.local/bin`,
-  `/opt/homebrew/bin`, `/usr/local/bin` (Windows: `agy.exe` in `PATH` and
-  `%USERPROFILE%\.local\bin`), or choose the executable in Settings →
-  **Review agent** → **Choose…** (`providers.antigravity.path` in
-  `settings.json`; `.exe` filter on Windows, no shell).
-- **Version.** `agy --version` and the ACP `initialize` `agentInfo.version`
-  must be at least `1.6.7` (minimum verified version with ACP HTTP MCP,
-  `_meta.antigravity.systemPrompt`, and `--include-default-customizations`).
-  Run `agy update` if older.
-- **Transport & loopback MCP server.** Spawns
-  `agy acp --stdio --include-default-customizations=false --sandbox` in a
-  fresh empty temporary directory (`src/main/agent/acp-client.ts`) and serves
-  only the three shared review tools (`get_pr_diff`, `read_file`,
-  `submit_review`) over a per-run Streamable HTTP MCP server
-  (`src/main/agent/mcp-http-server.ts`, bundled via `@modelcontextprotocol/sdk`
-  as a `devDependency` with no extra binaries shipped). The endpoint binds
-  strictly to `127.0.0.1:0`, validates the loopback `Host` header, rejects
-  every `Origin` header, requires a per-run 256-bit random bearer token,
-  bounds request body size, locks `tools/call` until isolation is confirmed,
-  and always closes in `finally`.
-- **Fail-closed 3-tool isolation gate.** ACP `session/request_permission`
-  only gates tools that ask for permission, so `AntigravityProvider` rejects
-  every non-`review-buddy` tool (including built-in `read_file`) AND requires
-  explicit ACP confirmation before sending any PR data (`session/prompt`)
-  that built-in tools cannot run silently. Verified against `agy 1.6.7`:
-  `agy acp` defaults to `auto` mode, inherits `~/.gemini/antigravity-cli/settings.json`
-  rules and global `mcp_config.json`, and does not yet expose an enforceable
-  mode or capability disabling built-in tools — so review runs fail closed
-  with a `provider` error before sending PR data rather than running with
-  unrestricted built-in tools.
-- **Check it:** `pnpm --filter @review-buddy/desktop agent-check -- --provider=antigravity`
-  (or pass `--agent-check --provider=antigravity` to a packaged app) verifies
-  binary launch, login, and a 1-turn `pong` check with all tool requests
-  rejected.
 
 ## pnpm and Electron
 

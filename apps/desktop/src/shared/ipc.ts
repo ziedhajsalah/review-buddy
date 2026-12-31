@@ -1,9 +1,9 @@
 /**
  * The IPC contract between main and the renderer. The preload script exposes
- * `window.reviewBuddy = { review, github, agent }`: the renderer wraps
+ * `window.reviewBuddy = { review, github, claude }`: the renderer wraps
  * `review` in a `ReviewApi` for the viewer (renderer/src/ipc-review-api.ts),
  * uses `github` in the settings view and the repository and PR lists, and
- * `agent` for local review providers. Types only, plus the
+ * `claude` for the installed Claude Code (US-21). Types only, plus the
  * channel names: both sides import this file, so they cannot drift.
  */
 import type { ResolvedReview } from "@review-buddy/core/types";
@@ -33,11 +33,10 @@ export const IPC = {
   githubRepos: "github:repos",
   githubMarkRepoUsed: "github:mark-repo-used",
   githubPulls: "github:pulls",
-  agentSelect: "agent:select",
-  agentStatus: "agent:status",
-  agentCheck: "agent:check",
-  agentChoose: "agent:choose",
-  agentSearch: "agent:search",
+  claudeStatus: "claude:status",
+  claudeCheck: "claude:check",
+  claudeChoose: "claude:choose",
+  claudeSearch: "claude:search",
 } as const;
 
 /** The sample review main loads at startup (the "Sample review" tab). */
@@ -93,34 +92,26 @@ export type PostReviewResult =
   | { ok: false; reason: "outdated" | "signed-out" | "token-rejected" | "failed"; error: string };
 
 /**
- * Where a review is (US-15), in order: reading the PR from GitHub, the agent
- * starting and reading the diff and files, the agent writing the chapters, and
+ * Where a review is (US-15), in order: reading the PR from GitHub, Claude
+ * starting and reading the diff and files, Claude writing the chapters, and
  * the app checking the chapters' anchors against the diff.
  */
 export type ReviewPhase = "github" | "reading" | "writing" | "checking";
 
 /**
  * Why a review failed (US-15): "github" (GitHub could not give the PR),
- * "too-large" (GitHub sends no diff for a PR this large), "provider" (the agent
- * could not run: login, account, rate limit, service), "agent" (the agent ran
+ * "too-large" (GitHub sends no diff for a PR this large), "claude" (Claude
+ * could not run: login, account, rate limit, service), "agent" (Claude ran
  * but submitted no review), "stopped" (the user stopped it).
  */
-export type ReviewErrorKind = "github" | "too-large" | "provider" | "agent" | "stopped";
-
-export interface ProviderSnapshot {
-  providerId: ProviderId;
-  providerName: string;
-}
+export type ReviewErrorKind = "github" | "too-large" | "claude" | "agent" | "stopped";
 
 /**
  * One agent review of a PR (US-12, US-14, US-15), as the renderer sees it.
  * Main runs a few at a time, in the order they were started, and sends the
  * whole list on every change (`onJobs`).
  */
-export interface ReviewJobStatus extends ProviderSnapshot {
-  /** When cached, the saved review's author may differ from the queued provider. */
-  cached?: boolean;
-  savedProvider?: ProviderSnapshot;
+export interface ReviewJobStatus {
   /** 1, 2, … in start order; also remounts the viewer per job. */
   id: number;
   /** `owner/repo#123`. */
@@ -145,7 +136,6 @@ export interface ReviewJobStatus extends ProviderSnapshot {
 
 /** A review saved on disk (US-16), as the settings list it. */
 export interface SavedReviewInfo {
-  provider?: ProviderSnapshot;
   reviewKey: string;
   /** `owner/repo#123`. */
   pr: string;
@@ -187,7 +177,7 @@ export interface ReviewBridge {
    * Queues a review of a PR ("owner/repo#123" or its URL); it starts when a
    * slot is free. Rejects a PR that is already queued or running. Also the
    * "Try again" of a failed review. A saved review of the PR's current head
-   * is used at once, without the agent, unless `fresh` (US-16).
+   * is used at once, without Claude, unless `fresh` (US-16).
    */
   start(pr: string, options?: { fresh?: boolean }): Promise<ReviewJobStatus>;
   /** Stops a running job, or takes a queued one out of the queue. */
@@ -310,45 +300,47 @@ export interface GitHubBridge {
   pulls(fullName: string, page: number): Promise<PullPage | GitHubListError>;
 }
 
-export const PROVIDER_IDS = ["claude", "codex", "antigravity"] as const;
-export type ProviderId = (typeof PROVIDER_IDS)[number];
-
-export interface ProviderMetadata {
-  id: ProviderId;
-  name: string;
-  installUrl: string;
-  binaryName: string;
-}
-
-export interface BinaryStatus {
+/**
+ * The installed Claude Code the reviews run (US-21). "missing": not found
+ * (or the chosen one is gone); "too-old": older than the Agent SDK's Claude
+ * Code version; "broken": it did not answer `--version` like Claude Code.
+ */
+export interface ClaudeCodeStatus {
   state: "ok" | "missing" | "too-old" | "broken";
+  /** The binary checked (not for "missing"). */
   path?: string;
+  /** "2.1.311" (for "ok" and "too-old"). */
   version?: string;
-  minVersion?: string;
+  /** The oldest version that works: the app's Agent SDK's Claude Code version. */
+  minVersion: string;
+  /** The user chose the binary (else the app searched for it). */
   chosen: boolean;
+  /** "missing": where the app looked. */
   searched?: string[];
+  /** What is wrong and what to do (not for "ok"). */
   message?: string;
+  /** ISO time. */
   checkedAt: string;
 }
 
-export type ProviderStatus = ProviderMetadata & BinaryStatus;
+/** Claude Code's install page (Settings links to it when none is found). */
+export const CLAUDE_CODE_INSTALL_URL = "https://code.claude.com/docs/en/setup";
 
-export interface AgentStatus {
-  activeProvider: ProviderId;
-  providers: ProviderStatus[];
+/** Every call answers with the new status. */
+export interface ClaudeBridge {
+  /** The last check (main checks at start and before each review). */
+  status(): Promise<ClaudeCodeStatus>;
+  /** Checks again. */
+  check(): Promise<ClaudeCodeStatus>;
+  /** Main opens a file dialog; the chosen binary is used from now on. */
+  choose(): Promise<ClaudeCodeStatus>;
+  /** Forgets the chosen binary and searches again. */
+  search(): Promise<ClaudeCodeStatus>;
 }
 
-/** Main accepts registered IDs only. Only its native dialog can supply a path. */
-export interface AgentBridge {
-  status(): Promise<AgentStatus>;
-  select(id: ProviderId): Promise<AgentStatus>;
-  check(id: ProviderId): Promise<AgentStatus>;
-  choose(id: ProviderId): Promise<AgentStatus>;
-  search(id: ProviderId): Promise<AgentStatus>;
-}
-
+/** `window.reviewBuddy`. */
 export interface DesktopBridge {
   review: ReviewBridge;
   github: GitHubBridge;
-  agent: AgentBridge;
+  claude: ClaudeBridge;
 }
