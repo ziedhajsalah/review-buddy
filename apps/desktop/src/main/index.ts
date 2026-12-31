@@ -12,7 +12,9 @@ import { extname, join } from "node:path";
 import desktopPrompt from "@review-buddy/core/prompts/review-desktop.md?raw";
 import { app, BrowserWindow, dialog, net, protocol, safeStorage, session, shell } from "electron";
 import { FIXTURE_REVIEW_KEY, IPC } from "../shared/ipc.ts";
+import { ANTIGRAVITY_MIN_VERSION } from "./agent/antigravity-cli.ts";
 import type { AgentCheckResult, AgentProvider } from "./agent/provider.ts";
+import { AntigravityProvider } from "./agent/providers/antigravity.ts";
 import { ClaudeProvider } from "./agent/providers/claude.ts";
 import { ProviderRegistry } from "./agent/registry.ts";
 import { ReviewJobs } from "./agent/review-job.ts";
@@ -189,6 +191,7 @@ function atMostEvery(ms: number, fn: () => void): () => void {
 
 /** Register each supported local CLI here. */
 function createProviders(settings: SettingsFile): Promise<ProviderRegistry> {
+  const clientApp = `review-buddy-desktop/${app.getVersion()}`;
   return ProviderRegistry.load(
     [
       new ClaudeProvider(
@@ -196,7 +199,14 @@ function createProviders(settings: SettingsFile): Promise<ProviderRegistry> {
           minVersion: __CLAUDE_CODE_MIN_VERSION__,
           chosen: settings.providerPath("claude"),
         },
-        `review-buddy-desktop/${app.getVersion()}`,
+        clientApp,
+      ),
+      new AntigravityProvider(
+        {
+          minVersion: ANTIGRAVITY_MIN_VERSION,
+          chosen: settings.providerPath("antigravity"),
+        },
+        clientApp,
       ),
     ],
     settings,
