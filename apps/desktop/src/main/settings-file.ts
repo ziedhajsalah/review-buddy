@@ -2,13 +2,16 @@
  * Small app settings (never secrets), as JSON in Electron's userData folder.
  */
 import { readFile, rename, writeFile } from "node:fs/promises";
+import type { ProviderId } from "../shared/ipc.ts";
 
 export interface Settings {
+  activeProvider?: ProviderId;
+  providers?: Partial<Record<ProviderId, { path?: string }>>;
   /** The user signed out of the GitHub CLI login in the app. */
   ghDisabled?: boolean;
   /** `owner/name` of the repositories used last, most recent first. */
   recentRepos?: string[];
-  /** The `claude` binary chosen in Settings (US-21); none: the app searches. */
+  /** Legacy location, read until Claude is next configured. */
   claudePath?: string;
 }
 
@@ -25,6 +28,23 @@ export class SettingsFile {
     } catch {
       return {}; // missing or damaged: start from defaults
     }
+  }
+
+  /** Each provider sees only its own binary override. */
+  providerPath(id: ProviderId) {
+    return {
+      get: async () => {
+        const current = await this.read();
+        const path =
+          current.providers?.[id]?.path ?? (id === "claude" ? current.claudePath : undefined);
+        return typeof path === "string" && path ? path : undefined;
+      },
+      set: (path: string | undefined) =>
+        this.update((current) => ({
+          providers: { ...current.providers, [id]: path ? { path } : undefined },
+          ...(id === "claude" ? { claudePath: undefined } : {}),
+        })),
+    };
   }
 
   /** `change` may be a function of the current settings (read inside the queue). */

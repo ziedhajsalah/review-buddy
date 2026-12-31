@@ -15,7 +15,15 @@ const pull: PullSummary = {
 };
 
 function job(id: number, state: ReviewJobStatus["state"], extra: Partial<ReviewJobStatus> = {}) {
-  return { id, pr: "octo/repo#7", state, steps: [], ...extra } satisfies ReviewJobStatus;
+  return {
+    id,
+    providerId: "codex",
+    providerName: "Codex",
+    pr: "octo/repo#7",
+    state,
+    steps: [],
+    ...extra,
+  } satisfies ReviewJobStatus;
 }
 
 test("nothing yet", () => {

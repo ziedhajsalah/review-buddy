@@ -1,5 +1,5 @@
 /**
- * The agent's tools for one PR review (US-12), as an in-process MCP server:
+ * The agent's tools for one PR review (US-12), independent of the provider transport:
  *
  *   get_pr_diff    the PR's metadata and unified diff, in parts
  *   read_file      a changed file's full text, at the head or the base
@@ -10,7 +10,6 @@
  * (no shell, no file writes). The diff the agent reads and the diff
  * resolveReview parses are the same string, passed in once.
  */
-import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { parseDiff } from "@review-buddy/core/diff";
 import { resolutionNotesMessage } from "@review-buddy/core/messages";
 import { buildMeta } from "@review-buddy/core/meta";
@@ -20,11 +19,6 @@ import type { AgentReview, PrMetadata, ResolvedReview } from "@review-buddy/core
 import { validateAgentReview } from "@review-buddy/core/validate";
 import { z } from "zod";
 import type { ReviewPhase } from "../../shared/ipc.ts";
-
-export const SERVER_NAME = "review-buddy";
-export const TOOL_NAMES = ["get_pr_diff", "read_file", "submit_review"] as const;
-/** The names the agent calls them by: the only tools it is allowed. */
-export const ALLOWED_TOOLS = TOOL_NAMES.map((name) => `mcp__${SERVER_NAME}__${name}`);
 
 /** The desktop prompt allows the first submission plus 2 fixes. */
 export const MAX_SUBMISSIONS = 3;
@@ -50,12 +44,8 @@ export function desktopReviewSchema() {
   return { ...schema, properties };
 }
 
-/** The same schema as zod, which is what the SDK's `tool()` takes. */
-function submitReviewShape(): z.ZodRawShape {
-  const schema = z.fromJSONSchema(desktopReviewSchema() as z.core.JSONSchema.JSONSchema);
-  if (!(schema instanceof z.ZodObject)) throw new Error("review schema is not an object");
-  return schema.shape;
-}
+const submitSchema = desktopReviewSchema();
+const submitInput = z.fromJSONSchema(submitSchema as z.core.JSONSchema.JSONSchema);
 
 /**
  * Splits a diff into parts of at most `max` characters that join back to the
@@ -141,14 +131,46 @@ export interface Submission {
 }
 
 export interface ReviewTools {
-  server: ReturnType<typeof createSdkMcpServer>;
+  definitions: ReviewTool[];
   /** The last review that passed validation and resolution, if any. */
   latest(): Submission | undefined;
 }
 
-type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
-const ok = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
-const err = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
+export interface ReviewTool {
+  name: string;
+  description: string;
+  inputJsonSchema: Record<string, unknown>;
+  execute(args: unknown): Promise<ToolResult>;
+}
+
+type ToolResult = { text: string; isError?: boolean };
+const ok = (text: string): ToolResult => ({ text });
+const err = (text: string): ToolResult => ({ text, isError: true });
+
+/** Transports may send raw JSON without checking the advertised schema. */
+function tool<T>(
+  name: string,
+  description: string,
+  schema: z.ZodType<T>,
+  execute: (args: T) => Promise<ToolResult>,
+  inputJsonSchema: Record<string, unknown> = z.toJSONSchema(schema),
+): ReviewTool {
+  return {
+    name,
+    description,
+    inputJsonSchema,
+    async execute(args) {
+      const parsed = schema.safeParse(args);
+      if (!parsed.success) {
+        const reason = parsed.error.issues
+          .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+          .join("; ");
+        return err(`Invalid ${name} arguments: ${reason}`);
+      }
+      return execute(parsed.data);
+    },
+  };
+}
 
 export function createReviewTools(input: ReviewToolsInput): ReviewTools {
   const { label, pr, diff } = input;
@@ -162,7 +184,9 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
     "The pull request's metadata (title, description, author, base, head) and its unified " +
       "diff: the exact diff your hunk anchors are resolved against. A large diff comes in " +
       "parts; call again with the `part` number the answer names until you have read them all.",
-    { part: z.number().int().min(1).optional().describe("Which part (default 1).") },
+    z.strictObject({
+      part: z.number().int().min(1).optional().describe("Which part (default 1)."),
+    }),
     async ({ part = 1 }) => {
       if (part > parts.length) return err(`There are only ${parts.length} part(s).`);
       progress({
@@ -192,7 +216,6 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
       );
       return ok(lines.join("\n"));
     },
-    { annotations: { readOnlyHint: true } },
   );
 
   const readFile = tool(
@@ -200,11 +223,14 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
     "The full text of a file this PR changes, with line numbers: at the PR head (default) or " +
       "at the base (before the PR). Only files in the diff can be read. Long files come in " +
       "windows; pass `start_line` to read further.",
-    {
-      path: z.string().describe("The file's path as in the diff (the new path for a rename)."),
+    z.strictObject({
+      path: z
+        .string()
+        .min(1)
+        .describe("The file's path as in the diff (the new path for a rename)."),
       side: z.enum(["head", "base"]).optional().describe("Default head."),
       start_line: z.number().int().min(1).optional().describe("First line to show (default 1)."),
-    },
+    }),
     async ({ path, side = "head", start_line = 1 }) => {
       if (!paths.has(path)) {
         return err(`${path} is not a file in this PR's diff; read_file reads only those.`);
@@ -245,7 +271,6 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
             (end < all.length ? ` Call read_file with start_line ${end + 1} for more.` : "");
       return ok([head, "", ...shown].join("\n"));
     },
-    { annotations: { readOnlyHint: true } },
   );
 
   let resolved = 0;
@@ -255,7 +280,7 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
       "theme. Reference hunks by their anchors (old_start / new_start from the @@ headers); " +
       "never copy diff lines. Answers with resolution notes when anchors or paths do not " +
       "match the diff.",
-    submitReviewShape(),
+    submitInput,
     async (args) => {
       if (resolved >= MAX_SUBMISSIONS) {
         return err(
@@ -264,15 +289,14 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
       }
       const invalid = validateAgentReview(args);
       if (invalid) return err(`Invalid review payload — fix and resubmit: ${invalid}`);
-      resolved++;
       progress({ phase: "checking", step: "Checking the chapters against the diff" });
       const { review, warnings } = resolveReview(
-        args as unknown as AgentReview,
+        args as AgentReview,
         diff,
         buildMeta({ generatedBy: input.generatedBy() }),
         pr,
       );
-      latest = { review, warnings, number: resolved };
+      latest = { review, warnings, number: ++resolved };
       progress({
         phase: "checking",
         step: warnings.length
@@ -295,13 +319,8 @@ export function createReviewTools(input: ReviewToolsInput): ReviewTools {
             : "That was the last submission: stop now."),
       );
     },
+    submitSchema,
   );
 
-  const server = createSdkMcpServer({
-    name: SERVER_NAME,
-    tools: [getPrDiff, readFile, submitReview],
-    // There is no tool-search tool to find deferred tools: always load these.
-    alwaysLoad: true,
-  });
-  return { server, latest: () => latest };
+  return { definitions: [getPrDiff, readFile, submitReview], latest: () => latest };
 }

@@ -1,6 +1,7 @@
 import { type IpcMainInvokeEvent, ipcMain } from "electron";
 import { IPC } from "../shared/ipc.ts";
-import type { ClaudeCode } from "./agent/claude-code.ts";
+import type { AgentProvider } from "./agent/provider.ts";
+import type { ProviderRegistry } from "./agent/registry.ts";
 import type { ReviewJobs } from "./agent/review-job.ts";
 import type { GitHubAuth } from "./github/auth.ts";
 import type { PrClones } from "./github/clones.ts";
@@ -85,21 +86,26 @@ export function registerGitHubIpc(
   handle(IPC.githubPulls, isTrusted, (fullName, page) => pulls.list(fullName, page));
 }
 
-/**
- * The installed Claude Code (US-21). The renderer never sends a path: the
- * file dialog runs in main (`choosePath`), so a page cannot make main run a
- * program of its choice.
- */
-export function registerClaudeIpc(
-  claude: ClaudeCode,
-  choosePath: () => Promise<string | undefined>,
+/** The renderer supplies a registered ID. Only main chooses the executable. */
+export function registerAgentIpc(
+  providers: ProviderRegistry,
+  choosePath: (provider: AgentProvider) => Promise<string | undefined>,
   isTrusted: (url: string) => boolean,
 ): void {
-  handle(IPC.claudeStatus, isTrusted, () => claude.status());
-  handle(IPC.claudeCheck, isTrusted, () => claude.check());
-  handle(IPC.claudeChoose, isTrusted, async () => {
-    const path = await choosePath();
-    return path ? claude.choose(path) : claude.status();
+  handle(IPC.agentStatus, isTrusted, () => providers.status());
+  handle(IPC.agentSelect, isTrusted, (id) => providers.select(id));
+  handle(IPC.agentCheck, isTrusted, async (id) => {
+    await providers.get(id).check();
+    return providers.status();
   });
-  handle(IPC.claudeSearch, isTrusted, () => claude.choose(undefined));
+  handle(IPC.agentChoose, isTrusted, async (id) => {
+    const provider = providers.get(id);
+    const path = await choosePath(provider);
+    if (path) await provider.choose(path);
+    return providers.status();
+  });
+  handle(IPC.agentSearch, isTrusted, async (id) => {
+    await providers.get(id).choose(undefined);
+    return providers.status();
+  });
 }

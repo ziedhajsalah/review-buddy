@@ -12,8 +12,9 @@ import { extname, join } from "node:path";
 import desktopPrompt from "@review-buddy/core/prompts/review-desktop.md?raw";
 import { app, BrowserWindow, dialog, net, protocol, safeStorage, session, shell } from "electron";
 import { FIXTURE_REVIEW_KEY, IPC } from "../shared/ipc.ts";
-import { type AgentCheckResult, runAgentCheck } from "./agent/check.ts";
-import { ClaudeCode } from "./agent/claude-code.ts";
+import type { AgentCheckResult, AgentProvider } from "./agent/provider.ts";
+import { ClaudeProvider } from "./agent/providers/claude.ts";
+import { ProviderRegistry } from "./agent/registry.ts";
 import { ReviewJobs } from "./agent/review-job.ts";
 import { loadFixtureReview } from "./fixture/index.ts";
 import { openGitHubPr, prFileReader } from "./github/api-source.ts";
@@ -25,7 +26,7 @@ import { parsePrArg, runPrCheck } from "./github/pr-check.ts";
 import { GitHubPulls } from "./github/pulls.ts";
 import { GitHubRepos } from "./github/repos.ts";
 import { TokenStore } from "./github/token-store.ts";
-import { registerClaudeIpc, registerGitHubIpc, registerReviewIpc } from "./ipc.ts";
+import { registerAgentIpc, registerGitHubIpc, registerReviewIpc } from "./ipc.ts";
 import { ReviewCache } from "./review-cache.ts";
 import { ReviewStore } from "./reviews.ts";
 import {
@@ -134,30 +135,19 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-/**
- * `--agent-check`: run the minimal Agent SDK query (US-09), print the result as
- * one JSON line, exit 0 if Claude answered. No window. Works the same in dev
- * (`pnpm --filter desktop agent-check`) and in a packaged app
- * (`<app> --agent-check`).
- */
+/** --agent-check [--provider=<id>] runs without a window or changing Settings. */
 async function agentCheck(): Promise<void> {
-  // Loaded only here: the SDK is large and the normal start does not need it yet.
-  const { query } = await import("@anthropic-ai/claude-agent-sdk");
+  const providers = await createProviders(appSettings());
+  const providerId = app.commandLine.hasSwitch("provider")
+    ? app.commandLine.getSwitchValue("provider")
+    : providers.snapshot().providerId;
   let result: AgentCheckResult;
   try {
-    const claude = await createClaudeCode(appSettings()).ready();
-    result = {
-      ...(await runAgentCheck(query, {
-        pathToClaudeCodeExecutable: claude.path,
-        clientApp: `review-buddy-desktop/${app.getVersion()}`,
-      })),
-      claudePath: claude.path,
-    };
+    result = await providers.runCheck(providerId);
   } catch (e) {
-    // No usable Claude Code (US-21): the message says what to do.
     result = { ok: false, durationMs: 0, error: e instanceof Error ? e.message : String(e) };
   }
-  console.log(`[review-buddy] agent-check ${JSON.stringify(result)}`);
+  console.log(`[review-buddy] agent-check ${JSON.stringify({ providerId, ...result })}`);
   app.exit(result.ok ? 0 : 1);
 }
 
@@ -197,30 +187,29 @@ function atMostEvery(ms: number, fn: () => void): () => void {
   };
 }
 
-/**
- * The user's installed Claude Code (US-21), at least the SDK's version; the
- * one chosen in Settings is kept in the app settings.
- */
-function createClaudeCode(settings: SettingsFile): ClaudeCode {
-  return new ClaudeCode({
-    minVersion: __CLAUDE_CODE_MIN_VERSION__,
-    chosen: {
-      get: async () => {
-        const path = (await settings.read()).claudePath;
-        return typeof path === "string" && path ? path : undefined;
-      },
-      set: (claudePath) => settings.update({ claudePath }),
-    },
-  });
+/** Register each supported local CLI here. */
+function createProviders(settings: SettingsFile): Promise<ProviderRegistry> {
+  return ProviderRegistry.load(
+    [
+      new ClaudeProvider(
+        {
+          minVersion: __CLAUDE_CODE_MIN_VERSION__,
+          chosen: settings.providerPath("claude"),
+        },
+        `review-buddy-desktop/${app.getVersion()}`,
+      ),
+    ],
+    settings,
+  );
 }
 
 /** Settings → Choose…: a file dialog in main (the renderer never sends a path). */
-async function chooseClaudePath(): Promise<string | undefined> {
+async function chooseProviderPath(provider: AgentProvider): Promise<string | undefined> {
   const options: Electron.OpenDialogOptions = {
-    title: "Choose your Claude Code (claude)",
+    title: `Choose your ${provider.name} (${provider.binaryName})`,
     properties: ["openFile", "showHiddenFiles"],
     // A .cmd shim (npm on Windows) cannot be started without a shell.
-    filters: process.platform === "win32" ? [{ name: "Claude Code", extensions: ["exe"] }] : [],
+    filters: process.platform === "win32" ? [provider.windowsFilter] : [],
   };
   const win = BrowserWindow.getFocusedWindow();
   const answer = win
@@ -275,17 +264,12 @@ function recentList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
-/**
- * The agent reviews, one after another (US-12, US-14): GitHubApiSource with
- * the app's GitHub login, then the Agent SDK with the desktop prompt and the
- * review tools. The SDK is loaded on the first run only. A PR that opens makes
- * its repository "recently used".
- */
+/** Open PRs with the app's GitHub login and dispatch cache misses to the queue's provider. */
 function createReviewJobs(
   store: ReviewStore,
   github: GitHubAuth,
   repos: GitHubRepos,
-  claudeCode: ClaudeCode,
+  providers: ProviderRegistry,
   clones: PrClones,
 ): ReviewJobs {
   const jobs: ReviewJobs = new ReviewJobs({
@@ -305,28 +289,8 @@ function createReviewJobs(
       });
       return source;
     },
-    run: async (source, label, onProgress, signal) => {
-      // Checked again before each run: it may have been updated or removed
-      // (throws a "claude" error that says what to do).
-      const claude = await claudeCode.ready();
-      const [{ query }, { runReview }] = await Promise.all([
-        import("@anthropic-ai/claude-agent-sdk"),
-        import("./agent/runner.ts"),
-      ]);
-      const result = await runReview(query, {
-        label,
-        source,
-        systemPrompt: desktopPrompt,
-        pathToClaudeCodeExecutable: claude.path,
-        clientApp: `review-buddy-desktop/${app.getVersion()}`,
-        onProgress,
-        signal,
-      });
-      if (!result.ok && result.error && result.errorKind !== "stopped") {
-        result.error += `\n(Claude Code ${claude.version}, ${claude.path})`;
-      }
-      return result;
-    },
+    providers,
+    systemPrompt: desktopPrompt,
     log: (line) => console.log(`[review-buddy] review-run ${line}`),
     // Progress events (US-15): the whole list, to our own page only, at most
     // every 100 ms (a streamed review makes many small steps).
@@ -379,19 +343,15 @@ app.whenReady().then(async () => {
   for (const warning of fixture.warnings) console.warn(`[review-buddy] fixture: ${warning}`);
   store.add(FIXTURE_REVIEW_KEY, fixture.review, fixture.source);
   const repos = createGitHubRepos(settings, github);
-  const claudeCode = createClaudeCode(settings);
-  void claudeCode.check().then((status) => {
-    const found = status.state === "ok" ? `${status.version} at ${status.path}` : status.message;
-    console.log(`[review-buddy] claude code: ${status.state}: ${found}`);
-  });
+  const providers = await createProviders(settings);
   const clones = createPrClones(github);
-  const jobs = createReviewJobs(store, github, repos, claudeCode, clones);
+  const jobs = createReviewJobs(store, github, repos, providers, clones);
   const pulls = new GitHubPulls({
     fetch: (url, init) => net.fetch(url, init),
     auth: github,
     reviewOf: (label) => store.newestFor(label),
   });
-  // Quitting stops the reviews (and their Claude Code process).
+  // Quitting stops the reviews (and their CLI processes).
   app.on("before-quit", () => jobs.stopAll());
 
   hardenSessions();
@@ -404,7 +364,7 @@ app.whenReady().then(async () => {
   });
   registerReviewIpc(store, jobs, clones, posting, isTrustedPage);
   registerGitHubIpc(github, repos, pulls, isTrustedPage);
-  registerClaudeIpc(claudeCode, chooseClaudePath, isTrustedPage);
+  registerAgentIpc(providers, chooseProviderPath, isTrustedPage);
   createWindow();
 
   // `--review-pr=<owner/repo#123 | PR URL>`: start reviewing that PR at once.
