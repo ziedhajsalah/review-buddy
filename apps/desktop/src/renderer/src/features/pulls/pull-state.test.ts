@@ -17,7 +17,15 @@ const pull: PullSummary = {
 };
 
 function job(id: number, state: ReviewJobStatus["state"], extra: Partial<ReviewJobStatus> = {}) {
-  return { id, pr: "octo/repo#7", state, steps: [], ...extra } satisfies ReviewJobStatus;
+  return {
+    id,
+    providerId: "claude",
+    providerName: "Claude Code",
+    pr: "octo/repo#7",
+    state,
+    steps: [],
+    ...extra,
+  } satisfies ReviewJobStatus;
 }
 
 test("nothing yet", () => {
@@ -41,7 +49,7 @@ test("a finished job is newer than the list; a job in progress shows", () => {
   ];
   expect(pullState("octo/repo", listed, jobs)).toEqual({
     job: jobs[1],
-    review: { reviewKey: "new", pr: "octo/repo#7", current: true },
+    review: { providerName: "Claude Code", reviewKey: "new", pr: "octo/repo#7", current: true },
   });
 });
 
@@ -141,4 +149,13 @@ test("what a review was made with follows the review shown (US-22)", () => {
   ]);
   expect(plain.review?.model).toBeUndefined();
   expect(plain.review?.effort).toBeUndefined();
+});
+
+test("cached jobs credit the saved provider and leave legacy reviews unattributed", () => {
+  const cached = job(1, "done", { cached: true, reviewKey: "k", headSha: HEAD });
+  expect(pullState("octo/repo", pull, [cached]).review?.providerName).toBeUndefined();
+  const savedProvider = { providerId: "codex" as const, providerName: "Codex" };
+  expect(pullState("octo/repo", pull, [{ ...cached, savedProvider }]).review?.providerName).toBe(
+    "Codex",
+  );
 });

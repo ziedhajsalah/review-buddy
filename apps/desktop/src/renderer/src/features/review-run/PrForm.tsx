@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 
 /**
  * The top bar's "review this PR" box: any PR, by reference or URL. `blocked`
- * says why no review can run (no usable Claude Code, US-21).
+ * says why no review can run (no usable provider, US-21).
  */
 export function PrForm({
   onStart,

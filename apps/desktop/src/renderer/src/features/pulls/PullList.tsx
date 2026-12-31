@@ -62,10 +62,10 @@ export function PullList({
    */
   override: ModelChoice;
   onOverride: (choice: ModelChoice) => void;
-  /** Why no review can run (no usable Claude Code, US-21): Review buttons are off. */
+  /** Why no review can run (no usable provider, US-21): Review buttons are off. */
   blocked?: string;
   /**
-   * Starts reviews of these PRs (`fresh`: run Claude even if the head has a
+   * Starts reviews of these PRs (`fresh`: run the agent even if the head has a
    * saved review; `choice`: the model and effort for them, instead of the
    * default); resolves with what went wrong, if anything.
    */
@@ -195,21 +195,25 @@ export function PullList({
         </Button>
       </div>
       {/* The model and effort the reviews started here run on (US-22). */}
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <span className="text-muted-foreground">Review with</span>
-        <ModelChoiceFields
-          labels={false}
-          models={models.models}
-          value={override}
-          onChange={onOverride}
-          disabled={models.loading}
-          defaultModel={models.choice.model}
-          defaultModelLabel={defaultLabel ? `Default (${defaultLabel})` : "Claude Code's default"}
-          defaultEffortLabel={
-            models.choice.effort ? `Default (${models.choice.effort})` : "Default"
-          }
-        />
-      </div>
+      {models.supported ? (
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <span className="text-muted-foreground">Review with</span>
+          <ModelChoiceFields
+            labels={false}
+            models={models.models}
+            value={override}
+            onChange={onOverride}
+            disabled={models.loading}
+            defaultModel={models.choice.model}
+            defaultModelLabel={
+              defaultLabel ? `Default (${defaultLabel})` : `${models.providerName}'s default`
+            }
+            defaultEffortLabel={
+              models.choice.effort ? `Default (${models.choice.effort})` : "Default"
+            }
+          />
+        </div>
+      ) : null}
       {startError ? (
         <p role="alert" className="mb-3 whitespace-pre-wrap text-sm text-destructive">
           {startError}

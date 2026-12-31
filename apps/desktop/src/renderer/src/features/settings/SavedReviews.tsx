@@ -76,7 +76,8 @@ export function SavedReviews({
                     </div>
                     <div className="text-xs text-muted-foreground">
                       commit <code className="font-mono">{r.headSha.slice(0, 7)}</code> · saved{" "}
-                      {timeAgo(r.savedAt, now)} · {formatBytes(r.bytes)}
+                      {timeAgo(r.savedAt, now)}
+                      {r.provider ? ` · ${r.provider.providerName}` : ""} · {formatBytes(r.bytes)}
                       {r.doneAt ? ` · done ${timeAgo(r.doneAt, now)}` : ""}
                       {r.posted
                         ? ` · ${postedLabel(r.posted.verdict).toLowerCase()} on GitHub`

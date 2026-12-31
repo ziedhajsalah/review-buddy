@@ -21,6 +21,7 @@ export interface PullRowState {
     /** The verdict last posted to GitHub (US-20). */
     posted?: PostVerdict;
     /** What it was made with (US-22): the model, and the effort it ran at. */
+    providerName?: string;
     model?: string;
     effort?: ReviewEffort;
   };
@@ -40,7 +41,13 @@ export function pullState(repo: string, pull: PullSummary, jobs: ReviewJobStatus
   // A review this run made knows what it ran on from its own job; the list's
   // answer is about the review main had when the page was read.
   const review = done
-    ? { reviewKey: done.reviewKey!, headSha: done.headSha!, model: done.model, effort: done.effort }
+    ? {
+        reviewKey: done.reviewKey!,
+        headSha: done.headSha!,
+        providerName: done.cached ? done.savedProvider?.providerName : done.providerName,
+        model: done.model,
+        effort: done.effort,
+      }
     : pull.review;
   if (review) {
     state.review = {
@@ -48,6 +55,7 @@ export function pullState(repo: string, pull: PullSummary, jobs: ReviewJobStatus
       pr: label,
       current: review.headSha === pull.headSha,
     };
+    if (review.providerName) state.review.providerName = review.providerName;
     if (review.model) state.review.model = review.model;
     if (review.effort) state.review.effort = review.effort;
     // Done and posted are known from the list (main), for that same review.

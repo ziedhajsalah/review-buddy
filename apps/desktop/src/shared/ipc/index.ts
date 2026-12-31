@@ -1,15 +1,24 @@
 /**
  * The IPC contract between main and the renderer. The preload script exposes
- * `window.reviewBuddy = { review, github, claude }`: the renderer wraps
+ * `window.reviewBuddy = { review, github, agent }`: the renderer wraps
  * `review` in a `ReviewApi` for the viewer (renderer/src/app/ipc-review-api.ts),
  * uses `github` in the settings view and the repository and PR lists, and
- * `claude` for the installed Claude Code (US-21). Types only, plus the
+ * `agent` for local review providers. Types only, plus the
  * channel names: both sides import this module, so they cannot drift.
  */
 
+export {
+  type AgentBridge,
+  type AgentStatus,
+  type BinaryStatus,
+  PROVIDER_IDS,
+  type ProviderId,
+  type ProviderMetadata,
+  type ProviderSnapshot,
+  type ProviderStatus,
+} from "./agent.ts";
 export type { DesktopBridge } from "./bridge.ts";
 export { IPC } from "./channels.ts";
-export { CLAUDE_CODE_INSTALL_URL, type ClaudeBridge, type ClaudeCodeStatus } from "./claude.ts";
 export type {
   GitHubBridge,
   GitHubListError,
@@ -22,9 +31,9 @@ export type {
 } from "./github.ts";
 export type { ReviewErrorKind, ReviewJobStatus, ReviewJobsBridge, ReviewPhase } from "./jobs.ts";
 export type {
-  ClaudeModelCatalog,
-  ClaudeModelOption,
   ModelChoice,
+  ModelList,
+  ModelOption,
   ModelsBridge,
   ReviewEffort,
 } from "./models.ts";

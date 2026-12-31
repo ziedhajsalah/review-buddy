@@ -21,7 +21,7 @@ export function RunPanel({
   onStop: () => void;
   onRetry: () => void;
   onDismiss: () => void;
-  /** Why Try again cannot run (no usable Claude Code, US-21). */
+  /** Why Try again cannot run (no usable provider, US-21). */
   retryBlocked?: string;
 }) {
   const { state } = status;
@@ -29,11 +29,11 @@ export function RunPanel({
   const time =
     status.startedAt !== undefined ? elapsed((status.endedAt ?? now) - status.startedAt) : "";
   const hint = failureHint(status.errorKind);
-  // The model Claude reported once it started, else what was asked for. The
+  // The model the agent reported once it started, else what was asked for. The
   // names are not looked up here: an alias ("opus") already reads as one.
   const ranWith = choiceLabel([], {
     model: status.model ?? status.requested?.model,
-    effort: status.requested?.effort,
+    effort: status.effort ?? status.requested?.effort,
   });
   return (
     <div className="mx-auto max-w-xl px-6 py-10">
@@ -44,8 +44,8 @@ export function RunPanel({
               {state === "running"
                 ? `Reviewing ${status.pr}…`
                 : state === "queued"
-                  ? `${status.pr} is waiting`
-                  : failureTitle(status.errorKind, status.pr)}
+                  ? `${status.pr} is waiting for ${status.providerName}`
+                  : failureTitle(status.errorKind, status.pr, status.providerName)}
             </span>
             {time ? (
               <span className="shrink-0 font-mono text-xs font-normal tabular-nums text-muted-foreground">
@@ -151,7 +151,7 @@ function Phases({ status }: { status: ReviewJobStatus }) {
             <span aria-hidden className="inline-block w-5">
               {i < current ? "✓" : i === current ? "●" : "○"}
             </span>
-            {label}
+            {label(status.providerName)}
             {i === current && last ? (
               <div className="pl-5 font-mono text-xs font-normal text-muted-foreground">
                 {last}…

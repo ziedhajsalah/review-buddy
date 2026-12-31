@@ -18,7 +18,7 @@
  * No Electron imports: tested with bun and a fake `query`.
  */
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
-import type { ClaudeModelCatalog, ClaudeModelOption } from "../../shared/ipc/index.ts";
+import type { ModelList, ModelOption } from "../../shared/ipc/index.ts";
 import {
   FALLBACK_MODELS,
   isModelValue,
@@ -36,10 +36,10 @@ export type ModelsQueryFn = (args: {
 }) => Query;
 
 /** Only the fields the pickers need, from one `supportedModels()` row. */
-function toOption(value: unknown): ClaudeModelOption | null {
+function toOption(value: unknown): ModelOption | null {
   const v = value as Record<string, unknown> | null;
   if (!v || !isModelValue(v.value)) return null;
-  const option: ClaudeModelOption = {
+  const option: ModelOption = {
     value: v.value,
     displayName: typeof v.displayName === "string" && v.displayName ? v.displayName : v.value,
   };
@@ -67,7 +67,7 @@ export async function fetchSupportedModels(
     cwd: string;
     timeoutMs?: number;
   },
-): Promise<ClaudeModelCatalog> {
+): Promise<ModelList> {
   const abortController = new AbortController();
   const timer = setTimeout(() => abortController.abort(), options.timeoutMs ?? 60_000);
   try {
@@ -117,7 +117,7 @@ export async function fetchSupportedModels(
 
 export interface ModelCatalogDeps {
   /** Asks Claude Code (it answers the fallback list rather than rejecting). */
-  fetch(): Promise<ClaudeModelCatalog>;
+  fetch(): Promise<ModelList>;
   log?(line: string): void;
 }
 
@@ -128,39 +128,41 @@ export interface ModelCatalogDeps {
  * pickers never wait on a Claude that cannot run; Refresh tries again.
  */
 export class ModelCatalog {
-  #last: ClaudeModelCatalog | undefined;
-  #running: Promise<ClaudeModelCatalog> | undefined;
+  #last: ModelList | undefined;
+  #running: Promise<ModelList> | undefined;
 
   constructor(private readonly deps: ModelCatalogDeps) {}
 
   /** The list (one ask runs if there was none, or if `refresh` is true). */
-  list(refresh?: unknown): Promise<ClaudeModelCatalog> {
+  list(refresh?: unknown): Promise<ModelList> {
     if (refresh !== true && this.#last) return Promise.resolve(this.#last);
-    this.#running ??= (async () => {
-      try {
-        this.#last = await this.deps.fetch();
-        if (this.#last.fallback) this.deps.log?.(`models: ${this.#last.error}`);
-        return this.#last;
-      } catch (e) {
-        // No usable Claude Code (US-21), or the ask itself failed.
-        const error = e instanceof Error ? e.message : String(e);
-        this.deps.log?.(`models: ${error}`);
-        this.#last = { models: FALLBACK_MODELS, fallback: true, error };
-        return this.#last;
-      } finally {
-        this.#running = undefined;
-      }
-    })();
-    return this.#running;
+    if (this.#running) return this.#running;
+    const pending = this.deps.fetch().catch(
+      (e): ModelList => ({
+        models: FALLBACK_MODELS,
+        fallback: true,
+        error: e instanceof Error ? e.message : String(e),
+      }),
+    );
+    this.#running = pending;
+    void pending.then((catalog) => {
+      // A previous executable may finish listing models after a path change.
+      if (this.#running !== pending) return;
+      this.#running = undefined;
+      this.#last = catalog;
+      if (catalog.fallback) this.deps.log?.(`models: ${catalog.error}`);
+    });
+    return pending;
   }
 
   /** The list if it has been asked for, without asking. */
-  known(): ClaudeModelOption[] {
+  known(): ModelOption[] {
     return this.#last?.models ?? FALLBACK_MODELS;
   }
 
   /** The list is asked for again after this (the Claude Code changed). */
   forget(): void {
     this.#last = undefined;
+    this.#running = undefined;
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Query, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { type QueryFn, runAgentCheck } from "./check.ts";
+import { type QueryFn, runAgentCheck } from "./providers/claude.ts";
 
 const init = {
   type: "system",

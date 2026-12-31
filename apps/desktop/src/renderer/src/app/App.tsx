@@ -1,7 +1,7 @@
 import { clearReviewFileState } from "@review-buddy/viewer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  type ClaudeCodeStatus,
+  type AgentStatus,
   type DesktopBridge,
   FIXTURE_REVIEW_KEY,
   type GitHubStatus,
@@ -13,8 +13,8 @@ import { PullList } from "../features/pulls/index.ts";
 import { RepoList } from "../features/repos/index.ts";
 import { RunPanel } from "../features/review-run/index.ts";
 import {
-  ClaudeCodeSettings,
-  claudeBlocked,
+  AgentSettings,
+  agentBlocked,
   GitHubSettings,
   LocalCopies,
   SavedReviews,
@@ -47,11 +47,12 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
   const [jobs, setJobs] = useState<ReviewJobStatus[]>([]);
   const [view, setView] = useState<View>({ kind: "sample" });
   const [startError, setStartError] = useState<string | undefined>();
-  // The installed Claude Code (US-21); null until main's first check is back.
-  const [claude, setClaude] = useState<ClaudeCodeStatus | null>(null);
-  const blocked = claudeBlocked(claude);
+  // The registered providers (US-21); null until main's first check is back.
+  const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const blocked = agentBlocked(agent);
   // The models reviews can run on, and the default choice (US-22).
-  const models = useModels(bridge.claude);
+  const active = agent?.providers.find((p) => p.id === agent.activeProvider);
+  const models = useModels(bridge.agent, active);
   // What the reviews started from the PR list run on; empty: that default.
   const [override, setOverride] = useState<ModelChoice>({});
 
@@ -93,13 +94,12 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
     [bridge],
   );
 
-  // Main checks Claude Code at start and before each review: a review that
-  // failed for Claude reads the newest check.
-  const claudeFailures = jobs.filter((j) => j.errorKind === "claude").length;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new "claude" failure reads it again
+  // Read the newest binary status after a provider failure.
+  const providerFailures = jobs.filter((j) => j.errorKind === "provider").length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new "provider" failure reads it again
   useEffect(() => {
-    bridge.claude.status().then(setClaude, () => {});
-  }, [bridge, claudeFailures]);
+    bridge.agent.status().then(setAgent, () => {});
+  }, [bridge, providerFailures]);
 
   const job = view.kind === "job" ? jobs.find((j) => j.id === view.id) : undefined;
   // The repository a review opened last: main marked it used (US-13).
@@ -115,7 +115,7 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
   const reviewTab = view.kind === "review" ? view.pr : (job?.pr ?? "Sample review");
 
   /**
-   * Queues reviews; `follow` shows the first one; `fresh` runs Claude even if
+   * Queues reviews; `follow` shows the first one; `fresh` runs the agent even if
    * a review of the PR's head is saved; `choice` overrides the default model
    * and effort for these reviews (US-22). Resolves with the errors, if any.
    */
@@ -190,7 +190,11 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
         onToggleSettings={() => (screen === "settings" ? setScreen(back) : openSettings())}
       />
       {blocked && screen !== "settings" ? (
-        <BlockedBanner reason={blocked} onOpenSettings={openSettings} />
+        <BlockedBanner
+          providerName={active?.name ?? agent?.activeProvider}
+          reason={blocked}
+          onOpenSettings={openSettings}
+        />
       ) : null}
       {/* `relative`: absolutely positioned content (such as `sr-only` text)
           scrolls with this area instead of making the whole page taller. */}
@@ -252,10 +256,13 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
             onStatus={setGitHub}
             onClose={() => setScreen(back)}
           >
-            <ClaudeCodeSettings
-              bridge={bridge.claude}
-              status={claude}
-              onStatus={setClaude}
+            <AgentSettings
+              bridge={bridge.agent}
+              agent={agent}
+              onStatus={(next) => {
+                if (agent?.activeProvider !== next.activeProvider) setOverride({});
+                setAgent(next);
+              }}
               models={models}
             />
             <SavedReviews bridge={bridge.review} onDeleted={savedDeleted} />
@@ -266,9 +273,14 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
             status={job}
             ahead={jobs.filter((j) => j.state === "queued" && j.id < job.id).length}
             onStop={() => stopJob(job.id)}
-            // Again on what it asked for, not on the default (US-22).
+            // Reuse the override only with its original provider.
             onRetry={() =>
-              void startReviews([job.pr], true, false, job.requested).then(setStartError)
+              void startReviews(
+                [job.pr],
+                true,
+                false,
+                job.providerId === active?.id ? job.requested : undefined,
+              ).then(setStartError)
             }
             retryBlocked={blocked}
             onDismiss={() => setView({ kind: "sample" })}

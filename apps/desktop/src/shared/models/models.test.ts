@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ClaudeModelOption } from "../ipc/index.ts";
+import type { ModelOption } from "../ipc/index.ts";
 import {
   choiceLabel,
   clampChoice,
@@ -10,7 +10,7 @@ import {
   parseModelChoice,
 } from "./models.ts";
 
-const MODELS: ClaudeModelOption[] = [
+const MODELS: ModelOption[] = [
   {
     value: "opus",
     displayName: "Opus",

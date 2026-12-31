@@ -1,60 +1,86 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClaudeModelCatalog, ModelChoice, ModelsBridge } from "../../../shared/ipc/index.ts";
+import type {
+  ModelChoice,
+  ModelList,
+  ModelsBridge,
+  ProviderStatus,
+} from "../../../shared/ipc/index.ts";
 
-/**
- * The model list and the default choice, from main. The default is read at
- * once (it is just a settings read); the list is asked for by the first
- * screen that shows a picker (`ensure`), because asking it starts a `claude`
- * process. `setChoice` saves the default; `reload` asks Claude Code again.
- */
-export function useModels(bridge: ModelsBridge) {
-  const [catalog, setCatalog] = useState<ClaudeModelCatalog | null>(null);
-  const [choice, setChoice] = useState<ModelChoice | null>(null);
+/** Ask for models only once a picker is visible. Discard replies from a previous CLI. */
+export function useModels(bridge: ModelsBridge, provider?: ProviderStatus) {
+  const id = provider?.supportsModels ? provider.id : undefined;
+  const path = provider?.path;
+  const [catalog, setCatalog] = useState<ModelList | null>(null);
+  const [choice, setChoice] = useState<ModelChoice>({});
   const [busy, setBusy] = useState(false);
-  const asked = useRef(false);
-
-  const load = useCallback(
-    (refresh?: boolean) => {
-      asked.current = true;
-      setBusy(true);
-      void bridge
-        .models(refresh)
-        .then(setCatalog, () => {})
-        .finally(() => setBusy(false));
-    },
-    [bridge],
-  );
+  const [requested, setRequested] = useState(false);
+  const ensure = useCallback(() => setRequested(true), []);
+  const revision = useRef(0);
+  const catalogRevision = useRef(0);
 
   useEffect(() => {
-    bridge.choice().then(setChoice, () => {});
-  }, [bridge]);
+    const current = ++revision.current;
+    setChoice({});
+    if (id)
+      void bridge.choice(id).then(
+        (value) => {
+          if (current === revision.current) setChoice(value);
+        },
+        () => {},
+      );
+  }, [bridge, id]);
 
-  /** Saves the default; main answers with what it kept. */
-  const save = useCallback(
-    (next: ModelChoice) => {
-      setChoice(next); // the pickers follow at once; main may clamp it
-      void bridge.setChoice(next).then(setChoice, () => {});
+  const load = useCallback(
+    (refresh = false) => {
+      const current = ++catalogRevision.current;
+      if (!id) return;
+      setBusy(true);
+      void bridge
+        .models(id, refresh)
+        .then(
+          (value) => {
+            if (current === catalogRevision.current) setCatalog(value);
+          },
+          () => {},
+        )
+        .finally(() => {
+          if (current === catalogRevision.current) setBusy(false);
+        });
     },
-    [bridge],
+    [bridge, id],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new executable can offer different models
+  useEffect(() => {
+    setCatalog(null);
+    if (requested) return load();
+  }, [load, requested, path]);
+
+  const save = (next: ModelChoice) => {
+    if (!id) return;
+    const current = ++revision.current;
+    setChoice(next);
+    void bridge.setChoice(id, next).then(
+      (value) => {
+        if (current === revision.current) setChoice(value);
+      },
+      () => {},
+    );
+  };
+
   return {
+    supported: !!id,
+    providerName: provider?.name,
     models: catalog?.models ?? [],
-    /** Which model Claude Code's default is, when it said so. */
     defaultModel: catalog?.defaultModel,
     fallback: catalog?.fallback ?? false,
     fallbackError: catalog?.error,
     loading: catalog === null,
     busy,
-    /** Asks for the list the first time a picker is shown. */
-    ensure: useCallback(() => {
-      if (!asked.current) load();
-    }, [load]),
+    ensure,
     reload: () => load(true),
-    choice: choice ?? {},
+    choice,
     setChoice: save,
   };
 }
-
-/** The model list and the default choice, as the app shell passes them on. */
 export type Models = ReturnType<typeof useModels>;

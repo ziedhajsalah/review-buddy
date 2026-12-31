@@ -1,39 +1,29 @@
 /** The command-line checks: no window, one JSON line, exit 0 or 1. */
 import { app } from "electron";
-import { type AgentCheckResult, runAgentCheck } from "../agent/index.ts";
+import type { AgentCheckResult } from "../agent/index.ts";
 import { openGitHubPr, parsePrArg, runPrCheck } from "../github/index.ts";
 import {
   appSettings,
-  createClaudeCode,
   createGitHubAuth,
   createPrClones,
+  createProviders,
   netFetch,
 } from "./services.ts";
 
-/**
- * `--agent-check`: run the minimal Agent SDK query (US-09), print the result as
- * one JSON line, exit 0 if Claude answered. No window. Works the same in dev
- * (`pnpm --filter desktop agent-check`) and in a packaged app
- * (`<app> --agent-check`).
- */
+/** A diagnostic override never changes the user's saved provider. */
 export async function agentCheck(): Promise<void> {
-  // Loaded only here: the SDK is large and the normal start does not need it yet.
-  const { query } = await import("@anthropic-ai/claude-agent-sdk");
+  const providers = await createProviders(appSettings());
+  const providerId = app.commandLine.hasSwitch("provider")
+    ? app.commandLine.getSwitchValue("provider")
+    : providers.snapshot().providerId;
   let result: AgentCheckResult;
   try {
-    const claude = await createClaudeCode(appSettings()).ready();
-    result = {
-      ...(await runAgentCheck(query, {
-        pathToClaudeCodeExecutable: claude.path,
-        clientApp: `review-buddy-desktop/${app.getVersion()}`,
-      })),
-      claudePath: claude.path,
-    };
+    result = await providers.runCheck(providerId);
   } catch (e) {
-    // No usable Claude Code (US-21): the message says what to do.
+    // No usable provider (US-21): the message says what to do.
     result = { ok: false, durationMs: 0, error: e instanceof Error ? e.message : String(e) };
   }
-  console.log(`[review-buddy] agent-check ${JSON.stringify(result)}`);
+  console.log(`[review-buddy] agent-check ${JSON.stringify({ providerId, ...result })}`);
   app.exit(result.ok ? 0 : 1);
 }
 

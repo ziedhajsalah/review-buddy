@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { app, net, safeStorage } from "electron";
-import { ClaudeCode } from "../agent/index.ts";
+import { ClaudeProvider, ProviderRegistry } from "../agent/index.ts";
 import {
   findGh,
   findGits,
@@ -21,6 +21,7 @@ import {
 } from "../github/index.ts";
 import { ReviewCache, ReviewStore } from "../reviews/index.ts";
 import { SettingsFile } from "../settings/index.ts";
+import { claudeModelStorage } from "./models.ts";
 
 /** Chromium's network stack: honors the system proxy settings. */
 export const netFetch = (url: string, init?: RequestInit): Promise<Response> =>
@@ -109,19 +110,16 @@ export async function createReviewStore(github: GitHubAuth): Promise<ReviewStore
   });
 }
 
-/**
- * The user's installed Claude Code (US-21), at least the SDK's version; the
- * one chosen in Settings is kept in the app settings.
- */
-export function createClaudeCode(settings: SettingsFile): ClaudeCode {
-  return new ClaudeCode({
-    minVersion: __CLAUDE_CODE_MIN_VERSION__,
-    chosen: {
-      get: async () => {
-        const path = (await settings.read()).claudePath;
-        return typeof path === "string" && path ? path : undefined;
-      },
-      set: (claudePath) => settings.update({ claudePath }),
+/** Only installed adapters are selectable. Never substitute one for a missing provider. */
+export function createProviders(settings: SettingsFile) {
+  const claude = new ClaudeProvider(
+    {
+      minVersion: __CLAUDE_CODE_MIN_VERSION__,
+      chosen: settings.providerPath("claude"),
+      modelStorage: claudeModelStorage(settings),
     },
-  });
+    `review-buddy-desktop/${app.getVersion()}`,
+    () => import("@anthropic-ai/claude-agent-sdk"),
+  );
+  return ProviderRegistry.load([claude], settings);
 }

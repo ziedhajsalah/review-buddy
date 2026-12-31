@@ -78,6 +78,7 @@ export interface PullSummary {
     doneAt?: string;
     posted?: PostVerdict;
     /** What it was reviewed with (US-22), for "run again on another model". */
+    providerName?: string;
     model?: string;
     effort?: ReviewEffort;
   };

@@ -3,13 +3,13 @@
  * Settings, where the choice is the default for every review, and the PR
  * list, where it overrides that default for the reviews started from there.
  *
- * The model list comes from main, which asked the installed Claude Code what
+ * The model list comes from main, which asked the selected provider what
  * this account may use; when it could not be asked, the list is a small
  * fallback and `fallback` says so. The effort levels follow the chosen model.
  */
 import { cn, Label } from "@review-buddy/viewer/ui";
 import { useId } from "react";
-import type { ClaudeModelOption, ModelChoice } from "../../../shared/ipc/index.ts";
+import type { ModelChoice, ModelOption } from "../../../shared/ipc/index.ts";
 import {
   clampChoice,
   DEFAULT_VALUE,
@@ -31,20 +31,20 @@ const SELECT_CLASS =
 
 /**
  * The two selects. `defaultModelLabel` is what the first option says — in
- * Settings "Claude Code's default", in the PR list the app's default.
+ * Settings the provider default, in the PR list the app's default.
  */
 export function ModelChoiceFields({
   models,
   value,
   onChange,
-  defaultModelLabel = "Claude Code's default",
+  defaultModelLabel = "Default",
   defaultEffortLabel = "Default",
   defaultModel,
   disabled,
   className,
   labels = true,
 }: {
-  models: ClaudeModelOption[];
+  models: ModelOption[];
   value: ModelChoice;
   onChange: (choice: ModelChoice) => void;
   defaultModelLabel?: string;
