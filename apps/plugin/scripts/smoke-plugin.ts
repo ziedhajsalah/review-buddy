@@ -157,6 +157,12 @@ try {
     });
     const decision = JSON.parse(out.stdout || "{}").hookSpecificOutput?.permissionDecision;
     check(out.status === 0 && decision === "allow", "hook: bad payload → allow", out.stderr);
+    // The bundler may drop zod's own locale setup, which leaves a bare "Invalid input".
+    check(
+      out.stderr.includes("expected object, received undefined"),
+      "hook: bad payload → says what was expected",
+      out.stderr,
+    );
   }
 
   // --- 2. Hook: full review --------------------------------------------------
