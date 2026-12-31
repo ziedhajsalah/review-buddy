@@ -1,4 +1,4 @@
-import type { ClaudeBridge } from "./claude.ts";
+import type { AgentBridge } from "./agent.ts";
 import type { GitHubBridge } from "./github.ts";
 import type { ReviewBridge } from "./review.ts";
 
@@ -6,5 +6,5 @@ import type { ReviewBridge } from "./review.ts";
 export interface DesktopBridge {
   review: ReviewBridge;
   github: GitHubBridge;
-  claude: ClaudeBridge;
+  agent: AgentBridge;
 }

@@ -4,6 +4,8 @@ import { jobNotice, pageUrlForJob } from "./job-notice.ts";
 
 const job = (more: Partial<ReviewJobStatus>): ReviewJobStatus => ({
   id: 1,
+  providerId: "claude",
+  providerName: "Claude Code",
   pr: "octo/repo#7",
   state: "done",
   steps: [],
@@ -22,7 +24,7 @@ test("a failed review says why, in one short line", () => {
     jobNotice(
       job({
         state: "failed",
-        errorKind: "claude",
+        errorKind: "provider",
         error: "Claude Code is not logged in.\n(Claude Code 2.1.0, /usr/bin/claude)",
       }),
     ),

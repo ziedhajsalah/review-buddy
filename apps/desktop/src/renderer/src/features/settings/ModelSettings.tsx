@@ -12,9 +12,8 @@ export function ModelSettings({ models }: { models: Models }) {
       <div>
         <p className="font-medium">Model and thinking</p>
         <p className="text-muted-foreground">
-          What reviews run on, unless a review is started with another choice. "Claude Code's
-          default" is Claude Code's own, not what you set in the CLI: reviews read none of your
-          settings files.
+          Reviews use these settings unless you override them in the pull request list. Leave both
+          fields at their defaults to let {models.providerName} choose.
         </p>
       </div>
       <ModelChoiceFields
@@ -24,8 +23,8 @@ export function ModelSettings({ models }: { models: Models }) {
         disabled={models.loading}
         defaultModelLabel={
           models.defaultModel
-            ? `Claude Code's default (${models.defaultModel.displayName})`
-            : "Claude Code's default"
+            ? `${models.providerName}'s default (${models.defaultModel.displayName})`
+            : `${models.providerName}'s default`
         }
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -34,13 +33,13 @@ export function ModelSettings({ models }: { models: Models }) {
           size="sm"
           disabled={models.busy}
           onClick={models.reload}
-          title="Ask your Claude Code which models this account can use"
+          title={`Ask ${models.providerName} which models this account can use`}
         >
-          {models.busy ? "Asking Claude…" : "Refresh models"}
+          {models.busy ? `Asking ${models.providerName}…` : "Refresh models"}
         </Button>
         {models.fallback && !models.busy ? (
           <span className="min-w-0 text-muted-foreground">
-            Claude Code could not list the models
+            {models.providerName} could not list the models
             {models.fallbackError ? `: ${models.fallbackError}` : "."} These are the usual names; a
             model this account does not have fails when a review starts.
           </span>

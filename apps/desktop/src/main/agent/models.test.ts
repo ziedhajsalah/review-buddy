@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
-import type { ClaudeModelCatalog } from "../../shared/ipc/index.ts";
+import type { ModelList } from "../../shared/ipc/index.ts";
 import { FALLBACK_MODELS } from "../../shared/models/index.ts";
 import { fetchSupportedModels, ModelCatalog, type ModelsQueryFn } from "./models.ts";
 
@@ -121,7 +121,7 @@ describe("fetchSupportedModels", () => {
 });
 
 describe("ModelCatalog", () => {
-  const list: ClaudeModelCatalog = {
+  const list: ModelList = {
     models: [{ value: "opus", displayName: "Opus" }],
     fallback: false,
   };
@@ -142,6 +142,21 @@ describe("ModelCatalog", () => {
     catalog.forget();
     await catalog.list();
     expect(asks).toBe(3);
+  });
+
+  test("a late reply from the old binary cannot replace the new catalog", async () => {
+    let finish!: (value: ModelList) => void;
+    const previous = new Promise<ModelList>((resolve) => {
+      finish = resolve;
+    });
+    let calls = 0;
+    const catalog = new ModelCatalog({ fetch: async () => (++calls === 1 ? previous : list) });
+    const old = catalog.list();
+    catalog.forget();
+    expect(await catalog.list()).toEqual(list);
+    finish({ models: [], fallback: true });
+    await old;
+    expect(catalog.known()).toEqual(list.models);
   });
 
   test("calls at the same time share one ask", async () => {

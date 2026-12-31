@@ -182,6 +182,20 @@ try {
     "a too-old Claude Code: a banner says why, and Review is off",
   );
   await banner.getByRole("button", { name: "Claude Code settings" }).click();
+  const agent = await page.evaluate(() => window.reviewBuddy.agent.status());
+  check(
+    agent.activeProvider === "claude" &&
+      agent.providers.some((p) => p.id === "claude" && p.path === fakeClaude) &&
+      (await page.getByRole("combobox", { name: "Provider" }).inputValue()) === "claude",
+    "Agent settings select the default provider and read the legacy binary path",
+  );
+  const rejected = await page.evaluate(() =>
+    window.reviewBuddy.agent.select("../invalid" as never).then(
+      () => false,
+      () => true,
+    ),
+  );
+  check(rejected, "main rejects an unknown provider ID");
   const claudeStatus = page.getByRole("status", { name: "Claude Code status" });
   await claudeStatus.getByText("Claude Code 2.1.0 is too old", { exact: true }).waitFor();
   check(
@@ -207,16 +221,18 @@ try {
   await effortSelect.selectOption("high");
   await page.waitForTimeout(200);
   check(
-    JSON.stringify(await page.evaluate(async () => await window.reviewBuddy.claude.choice())) ===
-      JSON.stringify({ model: "haiku", effort: "high" }),
+    JSON.stringify(
+      await page.evaluate(async () => await window.reviewBuddy.agent.choice("claude")),
+    ) === JSON.stringify({ model: "haiku", effort: "high" }),
     "the chosen model and effort reach main",
   );
   await modelSelect.selectOption("");
   await effortSelect.selectOption("");
   await page.waitForTimeout(200);
   check(
-    JSON.stringify(await page.evaluate(async () => await window.reviewBuddy.claude.choice())) ===
-      "{}",
+    JSON.stringify(
+      await page.evaluate(async () => await window.reviewBuddy.agent.choice("claude")),
+    ) === "{}",
     "back to Claude Code's default",
   );
   await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -862,8 +878,8 @@ try {
   check(inPage.noNode, "no Node globals in the renderer");
   check(
     inPage.bridge.join() ===
-      "claude.check,claude.choice,claude.choose,claude.models,claude.search,claude.setChoice,claude.status,github.markRepoUsed,github.pulls,github.repos,github.signInWithToken,github.signOut,github.status,github.useGh,review.clones,review.deleteAllClones,review.deleteAllSaved,review.deleteClone,review.deleteSaved,review.done,review.getConfig,review.getFileContent,review.getReview,review.jobs,review.onJobs,review.onOpenJob,review.post,review.posted,review.saved,review.start,review.stop",
-    `preload exposes only the review, GitHub and Claude Code calls (${inPage.bridge.join()})`,
+      "agent.check,agent.choice,agent.choose,agent.models,agent.search,agent.select,agent.setChoice,agent.status,github.markRepoUsed,github.pulls,github.repos,github.signInWithToken,github.signOut,github.status,github.useGh,review.clones,review.deleteAllClones,review.deleteAllSaved,review.deleteClone,review.deleteSaved,review.done,review.getConfig,review.getFileContent,review.getReview,review.jobs,review.onJobs,review.onOpenJob,review.post,review.posted,review.saved,review.start,review.stop",
+    `preload exposes only the review, GitHub and agent calls (${inPage.bridge.join()})`,
   );
   check(inPage.inlineBlocked, "CSP blocks inline scripts");
   check(inPage.remoteFetch === "blocked", "CSP blocks fetching remote hosts");

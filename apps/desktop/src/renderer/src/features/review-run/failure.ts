@@ -1,18 +1,22 @@
 import type { ReviewErrorKind } from "../../../../shared/ipc/index.ts";
 
 /** The title of a failed review, by what failed. */
-export function failureTitle(kind: ReviewErrorKind | undefined, pr: string): string {
+export function failureTitle(
+  kind: ReviewErrorKind | undefined,
+  pr: string,
+  providerName: string,
+): string {
   switch (kind) {
     case "github":
       return `Could not read ${pr} from GitHub`;
     case "too-large":
       return `${pr} is too large for the GitHub API, and the local copy failed`;
-    case "claude":
-      return `Claude could not review ${pr}`;
+    case "provider":
+      return `${providerName} could not review ${pr}`;
     case "stopped":
       return `The review of ${pr} was stopped`;
     default:
-      return `Claude did not finish the review of ${pr}`;
+      return `${providerName} did not finish the review of ${pr}`;
   }
 }
 

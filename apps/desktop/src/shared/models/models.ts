@@ -5,7 +5,7 @@
  * is kept inside them). Pure functions, no SDK and no Electron: main checks
  * what the renderer sends with the same code the pickers show.
  */
-import type { ClaudeModelOption, ModelChoice, ReviewEffort } from "../ipc/index.ts";
+import type { ModelChoice, ModelOption, ReviewEffort } from "../ipc/index.ts";
 
 /** In order, least to most. */
 export const REVIEW_EFFORTS: readonly ReviewEffort[] = [
@@ -28,7 +28,7 @@ export function toReviewEffort(value: unknown): ReviewEffort | undefined {
  * What the pickers offer when Claude Code could not be asked. Aliases only:
  * they stay valid as models are replaced, and Claude Code resolves them.
  */
-export const FALLBACK_MODELS: ClaudeModelOption[] = [
+export const FALLBACK_MODELS: ModelOption[] = [
   {
     value: "opus",
     displayName: "Opus",
@@ -68,7 +68,7 @@ export function parseModelChoice(value: unknown): ModelChoice {
 }
 
 /** The effort levels a model offers, in order (empty: it has none). */
-export function effortsFor(models: ClaudeModelOption[], model: string | undefined): ReviewEffort[] {
+export function effortsFor(models: ModelOption[], model: string | undefined): ReviewEffort[] {
   // Claude Code's default: every level (which one it picks is its own).
   if (!model) return [...REVIEW_EFFORTS];
   const found = models.find((m) => m.value === model || m.resolvedModel === model);
@@ -87,7 +87,7 @@ export function effortsFor(models: ClaudeModelOption[], model: string | undefine
  * no effort levels, or fewer, drops or lowers the effort instead of sending
  * one Claude would refuse.
  */
-export function clampChoice(models: ClaudeModelOption[], choice: ModelChoice): ModelChoice {
+export function clampChoice(models: ModelOption[], choice: ModelChoice): ModelChoice {
   if (!choice.effort) return choice;
   const levels = effortsFor(models, choice.model);
   if (levels.includes(choice.effort)) return choice;
@@ -98,7 +98,7 @@ export function clampChoice(models: ClaudeModelOption[], choice: ModelChoice): M
 }
 
 /** "opus" → "Opus" for a model in the list; anything else as it is. */
-export function modelLabel(models: ClaudeModelOption[], model: string): string {
+export function modelLabel(models: ModelOption[], model: string): string {
   const found = model
     ? models.find((m) => m.value === model || m.resolvedModel === model)
     : undefined;
@@ -107,7 +107,7 @@ export function modelLabel(models: ClaudeModelOption[], model: string): string {
 
 /** "Opus · high", "Opus", "high effort", or undefined for the default. */
 export function choiceLabel(
-  models: ClaudeModelOption[],
+  models: ModelOption[],
   choice: ModelChoice | undefined,
 ): string | undefined {
   if (!choice?.model && !choice?.effort) return undefined;

@@ -5,6 +5,8 @@ import { jobToFollow, viewForEndedJob } from "./open-job.ts";
 const job = (id: number, more: Partial<ReviewJobStatus> = {}): ReviewJobStatus => ({
   id,
   pr: `octo/repo#${id}`,
+  providerId: "claude",
+  providerName: "Claude Code",
   state: "done",
   steps: [],
   reviewKey: `octo/repo#${id}@abc`,

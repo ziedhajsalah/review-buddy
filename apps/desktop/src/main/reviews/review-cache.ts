@@ -15,7 +15,7 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ResolvedReview } from "@review-buddy/core/types";
-import type { PostedReview, SavedReviewInfo } from "../../shared/ipc/index.ts";
+import { type PostedReview, PROVIDER_IDS, type SavedReviewInfo } from "../../shared/ipc/index.ts";
 import { toReviewEffort } from "../../shared/models/index.ts";
 import { type DiffFileInfo, parseLabel } from "../github/index.ts";
 
@@ -23,6 +23,7 @@ export const CACHE_VERSION = 1;
 
 /** What one review file holds. */
 export interface SavedReview {
+  provider?: SavedReviewInfo["provider"];
   version: typeof CACHE_VERSION;
   reviewKey: string;
   /** `owner/repo#123`. */
@@ -183,11 +184,12 @@ export class ReviewCache {
       headSha: entry.headSha,
       savedAt: saved.savedAt,
       bytes: Buffer.byteLength(text),
+      ...(entry.provider ? { provider: entry.provider } : {}),
       ...(entry.model ? { model: entry.model } : {}),
       ...(entry.effort ? { effort: entry.effort } : {}),
     };
     // Done belongs to the commit, like the viewed files: a new review of the
-    // same head only replaces Claude's text. So does what was posted (US-20).
+    // same head only replaces the agent's text. So does what was posted (US-20).
     if (doneAt) info.doneAt = doneAt;
     if (posted) info.posted = posted;
     this.#index.set(reviewKey, info);
@@ -284,6 +286,13 @@ function toInfo(value: unknown): SavedReviewInfo | null {
   if (typeof v.model === "string" && v.model) info.model = v.model;
   const effort = toReviewEffort(v.effort);
   if (effort) info.effort = effort;
+  if (
+    v.provider &&
+    PROVIDER_IDS.includes(v.provider.providerId) &&
+    typeof v.provider.providerName === "string"
+  ) {
+    info.provider = { providerId: v.provider.providerId, providerName: v.provider.providerName };
+  }
   if (typeof v.doneAt === "string") info.doneAt = v.doneAt;
   const posted = toPosted(v.posted);
   if (posted) info.posted = posted;

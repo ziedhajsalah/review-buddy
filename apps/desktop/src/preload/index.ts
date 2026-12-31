@@ -50,14 +50,15 @@ const bridge: DesktopBridge = {
     markRepoUsed: (fullName) => ipcRenderer.invoke(IPC.githubMarkRepoUsed, fullName),
     pulls: (fullName, page) => ipcRenderer.invoke(IPC.githubPulls, fullName, page),
   },
-  claude: {
-    status: () => ipcRenderer.invoke(IPC.claudeStatus),
-    check: () => ipcRenderer.invoke(IPC.claudeCheck),
-    choose: () => ipcRenderer.invoke(IPC.claudeChoose),
-    search: () => ipcRenderer.invoke(IPC.claudeSearch),
-    models: (refresh) => ipcRenderer.invoke(IPC.claudeModels, refresh),
-    choice: () => ipcRenderer.invoke(IPC.claudeChoice),
-    setChoice: (choice) => ipcRenderer.invoke(IPC.claudeSetChoice, choice),
+  agent: {
+    select: (id) => ipcRenderer.invoke(IPC.agentSelect, id),
+    status: () => ipcRenderer.invoke(IPC.agentStatus),
+    check: (id) => ipcRenderer.invoke(IPC.agentCheck, id),
+    choose: (id) => ipcRenderer.invoke(IPC.agentChoose, id),
+    search: (id) => ipcRenderer.invoke(IPC.agentSearch, id),
+    models: (id, refresh) => ipcRenderer.invoke(IPC.agentModels, id, refresh),
+    choice: (id) => ipcRenderer.invoke(IPC.agentChoice, id),
+    setChoice: (id, choice) => ipcRenderer.invoke(IPC.agentSetChoice, id, choice),
   },
 };
 

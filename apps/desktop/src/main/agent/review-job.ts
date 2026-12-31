@@ -3,7 +3,7 @@
  * `maxRunning` at once (2 by default), started in start order. Each job
  * parses the PR, opens it, runs the agent, and adds the result to the
  * ReviewStore (which saves it) so the viewer can load it. A PR whose current
- * head already has a saved review opens that one, without Claude, unless the
+ * head already has a saved review opens that one, without an agent, unless the
  * job asks for a fresh run (US-16). Every change (a new job, a step, an
  * end) calls `onChange`; main sends the list to the renderer.
  *
@@ -13,15 +13,16 @@ import type { ModelChoice, ReviewJobStatus } from "../../shared/ipc/index.ts";
 import { parseModelChoice } from "../../shared/models/index.ts";
 import { type GitHubApiSource, type PrRef, PrTooLargeError, parsePrArg } from "../github/index.ts";
 import type { ReviewStore } from "../reviews/index.ts";
+import type { ProviderRegistry } from "./registry.ts";
 import type { ReviewProgress, ReviewRunResult } from "./runner.ts";
 
 const MAX_STEPS = 50;
-/** Reviews that run at the same time: each is a Claude Code process. */
+/** Reviews that run at the same time: each is a local CLI process. */
 export const MAX_RUNNING = 2;
 
 export interface ReviewJobDeps {
   /** Where finished reviews go, and where a saved one is found. */
-  store: Pick<ReviewStore, "find" | "addPrReview">;
+  store: Pick<ReviewStore, "find" | "addPrReview" | "madeWith">;
   /**
    * `signal` stops the PR's GitHub requests when the user stops the run;
    * `onProgress` gets steps that happen later, while the diff loads (a local
@@ -32,14 +33,8 @@ export interface ReviewJobDeps {
     signal: AbortSignal,
     onProgress: (progress: ReviewProgress) => void,
   ): Promise<GitHubApiSource>;
-  run(
-    source: GitHubApiSource,
-    label: string,
-    onProgress: (progress: ReviewProgress) => void,
-    signal: AbortSignal,
-    /** The model and effort this job asked for; empty: the app's default. */
-    choice: ModelChoice,
-  ): Promise<ReviewRunResult>;
+  providers: Pick<ProviderRegistry, "snapshot" | "runReview">;
+  systemPrompt: string;
   /** One line per finished run (the app logs it to the console). */
   log?(line: string): void;
   /** The job list changed. */
@@ -101,6 +96,7 @@ export class ReviewJobs {
       status: {
         id: this.#nextId++,
         pr,
+        ...this.deps.providers.snapshot(),
         state: "queued",
         steps: [],
         ...(choice.model || choice.effort ? { requested: choice } : {}),
@@ -201,11 +197,11 @@ export class ReviewJobs {
   async #run(job: Job): Promise<void> {
     const { ref, abort } = job;
     const { signal } = abort;
-    const label = job.status.pr;
+    const { pr: label, providerId, providerName } = job.status;
     const onProgress = ({ phase, step, model }: ReviewProgress) => {
       job.status.phase = phase;
       job.status.steps = [...job.status.steps, step].slice(-MAX_STEPS);
-      // Claude said which model it runs: shown while the review runs (US-22).
+      // The provider said which model it runs: shown while the review runs (US-22).
       if (model) job.status.model = model;
       this.#changed();
     };
@@ -224,11 +220,24 @@ export class ReviewJobs {
       job.status.headSha = source.headSha;
       const saved = job.fresh ? undefined : this.deps.store.find(label, source.headSha);
       if (saved) {
-        onProgress({ phase: "checking", step: "Opened the saved review of this commit" });
+        job.status.cached = true;
+        const { provider, model, effort } = this.deps.store.madeWith(saved);
+        job.status.savedProvider = provider;
+        if (model) job.status.model = model;
+        if (effort) job.status.effort = effort;
+        const by = job.status.savedProvider ? ` by ${job.status.savedProvider.providerName}` : "";
+        onProgress({ phase: "checking", step: `Opened the saved review of this commit${by}` });
         reviewKey = saved;
         result = { ok: true, warnings: [], submissions: 0, durationMs: 0, cached: true };
       } else {
-        result = await this.deps.run(source, label, onProgress, signal, job.choice);
+        result = await this.deps.providers.runReview(providerId, {
+          source,
+          label,
+          onProgress,
+          signal,
+          choice: job.choice,
+          systemPrompt: this.deps.systemPrompt,
+        });
         if (result.model) job.status.model = result.model;
         // The effort the run really used: this job's, the app's default, or
         // one lowered for the model (the runner reports what it sent).
@@ -243,6 +252,7 @@ export class ReviewJobs {
             label,
             headSha: source.headSha,
             baseSha: source.baseSha,
+            provider: { providerId, providerName },
             files,
             // What it was reviewed with, so the PR list can offer a re-run on
             // another model (US-22): both as the run reported them, not as
@@ -274,7 +284,10 @@ export class ReviewJobs {
         };
     this.#prune();
     const { review: _review, ...summary } = result;
-    this.deps.log?.(JSON.stringify({ pr: label, ...summary, warnings: result.warnings.length }));
+    const provider = result.cached ? job.status.savedProvider : { providerId, providerName };
+    this.deps.log?.(
+      JSON.stringify({ pr: label, ...provider, ...summary, warnings: result.warnings.length }),
+    );
     this.deps.onEnded?.(structuredClone(job.status));
   }
 }

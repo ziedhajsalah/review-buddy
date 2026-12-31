@@ -1,5 +1,5 @@
 import { Badge, Button } from "@review-buddy/viewer/ui";
-import type { ClaudeModelOption, PullSummary } from "../../../../shared/ipc/index.ts";
+import type { ModelOption, PullSummary } from "../../../../shared/ipc/index.ts";
 import { choiceLabel } from "../../../../shared/models/index.ts";
 import { elapsed, timeAgo } from "../../lib/format.ts";
 import { postedLabel } from "../../lib/posted-label.ts";
@@ -30,7 +30,7 @@ export function PullRow({
   onToggle: () => void;
   onReview: (fresh: boolean) => void;
   /** The model list, to name what the review was made with (US-22). */
-  models: ClaudeModelOption[];
+  models: ModelOption[];
   onOpenReview: (review: {
     reviewKey: string;
     pr: string;
@@ -44,7 +44,7 @@ export function PullRow({
   const { job, review, failed } = row;
   const { mine, reviewRequested } = ownership;
   // What the review shown here was made with (US-22).
-  const madeWith = choiceLabel(models, review);
+  const madeWith = [review?.providerName, choiceLabel(models, review)].filter(Boolean).join(" · ");
   const now = useNow(job?.state === "running");
   return (
     <li
@@ -210,7 +210,7 @@ export function PullRow({
                     variant="ghost"
                     size="sm"
                     aria-label={`Run the review of #${n} again`}
-                    title={blocked ?? "Run Claude again on this commit"}
+                    title={blocked ?? "Run the selected agent again on this commit"}
                     disabled={!!blocked}
                     onClick={() => onReview(true)}
                   >

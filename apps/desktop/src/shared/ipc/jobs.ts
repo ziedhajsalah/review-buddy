@@ -1,27 +1,31 @@
 /** The agent reviews in progress (US-12, US-14, US-15). */
+import type { ProviderSnapshot } from "./agent.ts";
 import type { ModelChoice, ReviewEffort } from "./models.ts";
 
 /**
- * Where a review is (US-15), in order: reading the PR from GitHub, Claude
- * starting and reading the diff and files, Claude writing the chapters, and
+ * Where a review is (US-15), in order: reading the PR from GitHub, the agent
+ * starting and reading the diff and files, the agent writing the chapters, and
  * the app checking the chapters' anchors against the diff.
  */
 export type ReviewPhase = "github" | "reading" | "writing" | "checking";
 
 /**
  * Why a review failed (US-15): "github" (GitHub could not give the PR),
- * "too-large" (GitHub sends no diff for a PR this large), "claude" (Claude
- * could not run: login, account, rate limit, service), "agent" (Claude ran
+ * "too-large" (GitHub sends no diff for a PR this large), "provider" (the agent
+ * could not run: login, account, rate limit, service), "agent" (the agent ran
  * but submitted no review), "stopped" (the user stopped it).
  */
-export type ReviewErrorKind = "github" | "too-large" | "claude" | "agent" | "stopped";
+export type ReviewErrorKind = "github" | "too-large" | "provider" | "agent" | "stopped";
 
 /**
  * One agent review of a PR (US-12, US-14, US-15), as the renderer sees it.
  * Main runs a few at a time, in the order they were started, and sends the
  * whole list on every change (`onJobs`).
  */
-export interface ReviewJobStatus {
+export interface ReviewJobStatus extends ProviderSnapshot {
+  /** Cached reviews may have been written by another provider. */
+  cached?: boolean;
+  savedProvider?: ProviderSnapshot;
   /** 1, 2, … in start order; also remounts the viewer per job. */
   id: number;
   /** `owner/repo#123`. */
@@ -42,7 +46,7 @@ export interface ReviewJobStatus {
   notes?: string[];
   /** The model and effort this job was started with (absent: the default). */
   requested?: ModelChoice;
-  /** The model Claude actually ran, as soon as it says so. */
+  /** The model the agent actually ran, as soon as it says so. */
   model?: string;
   /** The effort it really ran at (the default and any clamping applied). */
   effort?: ReviewEffort;
@@ -56,7 +60,7 @@ export interface ReviewJobsBridge {
    * Queues a review of a PR ("owner/repo#123" or its URL); it starts when a
    * slot is free. Rejects a PR that is already queued or running. Also the
    * "Try again" of a failed review. A saved review of the PR's current head
-   * is used at once, without Claude, unless `fresh` (US-16).
+   * is used at once, without the agent, unless `fresh` (US-16).
    */
   start(pr: string, options?: { fresh?: boolean } & ModelChoice): Promise<ReviewJobStatus>;
   /** Stops a running job, or takes a queued one out of the queue. */

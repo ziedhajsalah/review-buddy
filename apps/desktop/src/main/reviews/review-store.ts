@@ -19,14 +19,15 @@ export type FileSource = Pick<ReviewDataSource, "fileContent">;
 
 /** A PR review as the store keeps (and saves) it. */
 export interface PrReview {
+  provider?: SavedReviewInfo["provider"];
   /** `owner/repo#123`. */
   label: string;
   headSha: string;
   baseSha: string;
   files: DiffFileInfo[];
-  /** The model that wrote it, as Claude reported it (US-22). */
+  /** The model that wrote it, as the provider reported it (US-22). */
   model?: string;
-  /** The effort the review was asked for (Claude may have lowered it). */
+  /** The effort the review was asked for (the provider may have lowered it). */
   effort?: ReviewEffort;
 }
 
@@ -56,7 +57,7 @@ export class ReviewStore {
   /** The PR and head of each PR review of this run, by review key. */
   #prs = new Map<string, { label: string; headSha: string }>();
   /** What each PR review of this run was made with (US-22), by review key. */
-  #madeWith = new Map<string, { model?: string; effort?: ReviewEffort }>();
+  #madeWith = new Map<string, Pick<PrReview, "model" | "effort" | "provider">>();
   /** The last review posted to GitHub, by review key (US-20). */
   #posted = new Map<string, PostedReview>();
 
@@ -73,12 +74,7 @@ export class ReviewStore {
     this.add(reviewKey, review, source);
     this.#newest.set(pr.label.toLowerCase(), { reviewKey, headSha: pr.headSha });
     this.#prs.set(reviewKey, { label: pr.label, headSha: pr.headSha });
-    if (pr.model || pr.effort) {
-      this.#madeWith.set(reviewKey, {
-        ...(pr.model ? { model: pr.model } : {}),
-        ...(pr.effort ? { effort: pr.effort } : {}),
-      });
-    }
+    this.#madeWith.set(reviewKey, { model: pr.model, effort: pr.effort, provider: pr.provider });
     // Done and the posted review stay with the commit (see ReviewCache.save),
     // whatever the spelling.
     for (const marks of [this.#done, this.#posted] as Map<string, unknown>[]) {
@@ -95,6 +91,7 @@ export class ReviewStore {
         headSha: pr.headSha,
         baseSha: pr.baseSha,
         files: pr.files,
+        provider: pr.provider,
         review,
         ...(pr.model ? { model: pr.model } : {}),
         ...(pr.effort ? { effort: pr.effort } : {}),
@@ -115,6 +112,7 @@ export class ReviewStore {
         headSha: string;
         doneAt?: string;
         posted?: PostedReview["verdict"];
+        providerName?: string;
         model?: string;
         effort?: ReviewEffort;
       }
@@ -128,17 +126,21 @@ export class ReviewStore {
     const doneAt = this.#done.get(reviewKey) ?? (same ? saved.doneAt : undefined);
     const posted = (this.#posted.get(reviewKey) ?? (same ? saved.posted : undefined))?.verdict;
     // What it was reviewed with: this run's, or kept with the saved review.
-    const madeWith =
-      this.#madeWith.get(reviewKey) ??
-      (same ? { model: saved.model, effort: saved.effort } : undefined);
+    const madeWith = this.madeWith(reviewKey);
     return {
       reviewKey,
       headSha,
       ...(doneAt ? { doneAt } : {}),
       ...(posted ? { posted } : {}),
-      ...(madeWith?.model ? { model: madeWith.model } : {}),
-      ...(madeWith?.effort ? { effort: madeWith.effort } : {}),
+      ...(madeWith.provider ? { providerName: madeWith.provider.providerName } : {}),
+      ...(madeWith.model ? { model: madeWith.model } : {}),
+      ...(madeWith.effort ? { effort: madeWith.effort } : {}),
     };
+  }
+
+  /** The saved author's identity and actual settings, independent of the current selection. */
+  madeWith(reviewKey: string): Pick<PrReview, "model" | "effort" | "provider"> {
+    return this.#madeWith.get(reviewKey) ?? this.options.cache?.info(reviewKey) ?? {};
   }
 
   /** The PR and head of a PR review (not the sample), or undefined. */

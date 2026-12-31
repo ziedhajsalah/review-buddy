@@ -47,3 +47,27 @@ test("a failed update does not block the next one", async () => {
   await settings.update({ ghDisabled: false });
   expect(await settings.read()).toEqual({ ghDisabled: false });
 });
+
+test("per-provider paths preserve legacy Claude until it switches to auto-search", async () => {
+  const path = file();
+  writeFileSync(path, JSON.stringify({ claudePath: "/legacy", ghDisabled: true }));
+  const settings = new SettingsFile(path);
+  const claude = settings.providerPath("claude");
+  const codex = settings.providerPath("codex");
+  expect(await claude.get()).toBe("/legacy");
+  expect(await codex.get()).toBeUndefined();
+  await codex.set("/new/codex");
+  expect(await claude.get()).toBe("/legacy");
+  await claude.set(undefined);
+  expect(await claude.get()).toBeUndefined();
+  expect(await settings.read()).toEqual({
+    ghDisabled: true,
+    providers: { codex: { path: "/new/codex" } },
+  });
+  await claude.set("/new/claude");
+  await settings.update({ claudePath: "/stale" });
+  expect(await claude.get()).toBe("/new/claude");
+  await claude.set(undefined);
+  expect(await new SettingsFile(path).providerPath("claude").get()).toBeUndefined();
+  expect(await codex.get()).toBe("/new/codex");
+});

@@ -16,14 +16,13 @@ import { FIXTURE_REVIEW_KEY } from "../shared/ipc/index.ts";
 import {
   agentCheck,
   appSettings,
-  chooseClaudePath,
-  createClaudeCode,
+  chooseAgentPath,
   createGitHubAuth,
   createGitHubPulls,
   createGitHubRepos,
   createPrClones,
+  createProviders,
   createReviewJobs,
-  createReviewModels,
   createReviewPosting,
   createReviewStore,
   createWindow,
@@ -35,7 +34,7 @@ import {
   registerAppScheme,
   serveRenderer,
 } from "./app/index.ts";
-import { registerClaudeIpc, registerGitHubIpc, registerReviewIpc } from "./ipc/index.ts";
+import { registerAgentIpc, registerGitHubIpc, registerReviewIpc } from "./ipc/index.ts";
 
 registerAppScheme(); // before `ready`
 hardenNavigation();
@@ -54,16 +53,11 @@ app.whenReady().then(async () => {
   for (const warning of fixture.warnings) console.warn(`[review-buddy] fixture: ${warning}`);
   store.add(FIXTURE_REVIEW_KEY, fixture.review, fixture.source);
   const repos = createGitHubRepos(settings, github);
-  const claudeCode = createClaudeCode(settings);
-  void claudeCode.check().then((status) => {
-    const found = status.state === "ok" ? `${status.version} at ${status.path}` : status.message;
-    console.log(`[review-buddy] claude code: ${status.state}: ${found}`);
-  });
+  const providers = await createProviders(settings);
   const clones = createPrClones(github);
-  const models = createReviewModels(settings, claudeCode);
-  const jobs = createReviewJobs(store, github, repos, claudeCode, clones, models);
+  const jobs = createReviewJobs(store, github, repos, providers, clones);
   const pulls = createGitHubPulls(github, store);
-  // Quitting stops the reviews (and their Claude Code process).
+  // Quitting stops the reviews (and their CLI processes).
   app.on("before-quit", () => jobs.stopAll());
 
   hardenSessions();
@@ -71,7 +65,7 @@ app.whenReady().then(async () => {
   const posting = createReviewPosting(github, store);
   registerReviewIpc(store, jobs, clones, posting, isTrustedPage);
   registerGitHubIpc(github, repos, pulls, isTrustedPage);
-  registerClaudeIpc(claudeCode, chooseClaudePath, models.catalog, models.default, isTrustedPage);
+  registerAgentIpc(providers, chooseAgentPath, isTrustedPage);
   createWindow();
 
   // `--review-pr=<owner/repo#123 | PR URL>`: start reviewing that PR at once.
