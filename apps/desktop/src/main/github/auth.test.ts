@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
-import { type FetchFn, GitHubAuth, type GitHubAuthDeps, parseToken } from "./auth.ts";
+import { GitHubAuth, type GitHubAuthDeps, parseToken } from "./auth.ts";
+import type { FetchFn } from "./http.ts";
 import type { TokenStore } from "./token-store.ts";
 
 /** A fake GitHub /user that knows some tokens; `offline` makes it unreachable. */

@@ -6588,7 +6588,7 @@ var require_dist = __commonJS((exports, module) => {
 
 // src/mcp/server.ts
 import { readFileSync as readFileSync3 } from "fs";
-import { join as join6 } from "path";
+import { join as join7 } from "path";
 
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/core/index.js
 var exports_core2 = {};
@@ -18523,7 +18523,7 @@ class JSONSchemaGenerator {
 }
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/core/json-schema.js
 var exports_json_schema = {};
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s) {
   const schema = s;
   return !!schema._zod;
@@ -20930,7 +20930,7 @@ function date4(params) {
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/classic/external.js
 config(en_default());
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -21765,7 +21765,7 @@ class UrlElicitationRequiredError extends McpError {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
@@ -21774,7 +21774,7 @@ function isTerminal(status) {
 var ignoreOverride = Symbol("Let zodToJsonSchema decide on which parser to use");
 // ../../node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@4.4.3/node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 function getMethodLiteral(schema) {
   const shape = getObjectShape(schema);
   const methodSchema = shape?.method;
@@ -21795,7 +21795,7 @@ function parseWithCompat(schema, data) {
   return result.data;
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 60000;
 
 class Protocol {
@@ -22636,7 +22636,7 @@ function mergeCapabilities(base, additional) {
   return result;
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
 function createDefaultAjvInstance() {
@@ -22676,7 +22676,7 @@ class AjvJsonSchemaValidator {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 class ExperimentalServerTasks {
   constructor(_server) {
     this._server = _server;
@@ -22754,7 +22754,7 @@ class ExperimentalServerTasks {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -22789,7 +22789,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 class Server extends Protocol {
   constructor(_serverInfo, options) {
     super(options);
@@ -23122,10 +23122,10 @@ class Server extends Protocol {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process3 from "process";
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 class ReadBuffer {
   append(chunk) {
     this._buffer = this._buffer ? Buffer.concat([this._buffer, chunk]) : chunk;
@@ -23155,7 +23155,7 @@ function serializeMessage(message) {
 `;
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 class StdioServerTransport {
   constructor(_stdin = process3.stdin, _stdout = process3.stdout) {
     this._stdin = _stdin;
@@ -23463,12 +23463,29 @@ var review_schema_default = {
   }
 };
 
-// src/plugin-root.ts
+// src/runtime/config.ts
+import { homedir } from "os";
+import { join } from "path";
+var config2 = {
+  base: () => process.env.REVIEW_BUDDY_BASE,
+  model: () => process.env.REVIEW_BUDDY_MODEL ?? "claude",
+  roundtrip: (env = process.env) => {
+    const value = env.REVIEW_BUDDY_ROUNDTRIP?.trim().toLowerCase();
+    return !(value && ["0", "false", "off", "no"].includes(value));
+  },
+  roundsDir: (env = process.env) => {
+    const base = env.REVIEW_BUDDY_STATE_DIR?.trim();
+    return base ? join(base, "rounds") : join(homedir(), ".review-buddy", "rounds");
+  },
+  noOpen: () => !!process.env.REVIEW_BUDDY_NO_OPEN,
+  cwd: () => process.env.REVIEW_BUDDY_CWD
+};
+// src/runtime/plugin-root.ts
 import { existsSync } from "fs";
-import { dirname, join } from "path";
+import { dirname, join as join2 } from "path";
 function pluginRoot() {
   let dir = import.meta.dir;
-  while (!existsSync(join(dir, ".claude-plugin", "plugin.json"))) {
+  while (!existsSync(join2(dir, ".claude-plugin", "plugin.json"))) {
     const up = dirname(dir);
     if (up === dir)
       return null;
@@ -23476,7 +23493,6 @@ function pluginRoot() {
   }
   return dir;
 }
-
 // src/mcp/mode.ts
 function standaloneMode(argv = process.argv) {
   for (const arg of argv) {
@@ -23670,7 +23686,7 @@ function joinMessages(...parts) {
 // ../../packages/core/src/node/git.ts
 import { execFile, execFileSync } from "child_process";
 import { existsSync as existsSync2, readFileSync, realpathSync } from "fs";
-import { join as join2, sep } from "path";
+import { join as join3, sep } from "path";
 import { promisify } from "util";
 
 // ../../packages/core/src/checks.ts
@@ -23906,7 +23922,7 @@ function fileContent(cwd, path, side, baseRef, headRef) {
     }
     if (headRef === null)
       return "";
-    const abs = join2(cwd, path);
+    const abs = join3(cwd, path);
     if (!existsSync2(abs))
       return "";
     let real;
@@ -24053,7 +24069,47 @@ function parseDoneResult(body) {
 
 // src/server/session.ts
 import { existsSync as existsSync4 } from "fs";
-import { join as join5 } from "path";
+import { join as join6 } from "path";
+
+// ../../packages/core/src/meta.ts
+function buildMeta({ generatedBy }) {
+  return {
+    aiGenerated: true,
+    generatedBy,
+    generatedAt: new Date().toISOString(),
+    promptVersion: "1"
+  };
+}
+
+// ../../packages/core/src/node/local-source.ts
+function localGitSource(cwd, source = { type: "worktree" }, baseOverride) {
+  if (source.type === "pr" && source.ref) {
+    const ref = source.ref;
+    const pr = capturePr(cwd, "HEAD", ref);
+    const headRef = pr.headRefOid && ensureCommit(cwd, pr.headRefOid, ref) ? pr.headRefOid : null;
+    const base2 = typeof headRef === "string" ? prBaseRef(cwd, headRef, pr.base) : pr.base;
+    return {
+      base: base2,
+      headRef,
+      diff: async () => capturePrDiff(cwd, ref),
+      pr: async () => pr,
+      fileContent: async (path, side) => fileContent(cwd, path, side, base2, headRef)
+    };
+  }
+  let base;
+  if (source.type === "branch" && source.ref) {
+    assertSafeRef(source.ref);
+    base = source.ref;
+  } else {
+    base = resolveBase(cwd, baseOverride);
+  }
+  return {
+    base,
+    diff: () => captureDiff(cwd, base),
+    pr: async () => capturePr(cwd, base),
+    fileContent: async (path, side) => fileContent(cwd, path, side, base)
+  };
+}
 
 // ../../packages/core/src/diff.ts
 var HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/;
@@ -24226,46 +24282,6 @@ function languageOf(path) {
   if (dot <= 0)
     return "text";
   return EXT_LANG[base.slice(dot + 1).toLowerCase()] ?? "text";
-}
-
-// ../../packages/core/src/meta.ts
-function buildMeta({ generatedBy }) {
-  return {
-    aiGenerated: true,
-    generatedBy,
-    generatedAt: new Date().toISOString(),
-    promptVersion: "1"
-  };
-}
-
-// ../../packages/core/src/node/local-source.ts
-function localGitSource(cwd, source = { type: "worktree" }, baseOverride) {
-  if (source.type === "pr" && source.ref) {
-    const ref = source.ref;
-    const pr = capturePr(cwd, "HEAD", ref);
-    const headRef = pr.headRefOid && ensureCommit(cwd, pr.headRefOid, ref) ? pr.headRefOid : null;
-    const base2 = typeof headRef === "string" ? prBaseRef(cwd, headRef, pr.base) : pr.base;
-    return {
-      base: base2,
-      headRef,
-      diff: async () => capturePrDiff(cwd, ref),
-      pr: async () => pr,
-      fileContent: async (path, side) => fileContent(cwd, path, side, base2, headRef)
-    };
-  }
-  let base;
-  if (source.type === "branch" && source.ref) {
-    assertSafeRef(source.ref);
-    base = source.ref;
-  } else {
-    base = resolveBase(cwd, baseOverride);
-  }
-  return {
-    base,
-    diff: () => captureDiff(cwd, base),
-    pr: async () => capturePr(cwd, base),
-    fileContent: async (path, side) => fileContent(cwd, path, side, base)
-  };
 }
 
 // ../../packages/core/src/noise.ts
@@ -24686,6 +24702,267 @@ function allowedPaths(review) {
   return paths;
 }
 
+// src/server/browser.ts
+import { spawn } from "child_process";
+function openBrowser(url2) {
+  const platform = process.platform;
+  const [cmd, args] = platform === "darwin" ? ["open", [url2]] : platform === "win32" ? ["cmd", ["/c", "start", "", url2]] : ["xdg-open", [url2]];
+  try {
+    const child = spawn(cmd, args, {
+      stdio: "ignore",
+      detached: true
+    });
+    child.on("error", () => {});
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// src/server/paths.ts
+import { resolve, sep as sep2 } from "path";
+function isInside(root, rel) {
+  const r = resolve(root);
+  const t = resolve(root, rel);
+  return t === r || t.startsWith(r + sep2);
+}
+
+// ../../packages/core/src/viewer-csp.ts
+var VIEWER_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+// src/server/responses.ts
+function withViewerHeaders(res) {
+  res.headers.set("content-security-policy", VIEWER_CSP);
+  res.headers.set("x-content-type-options", "nosniff");
+  res.headers.set("referrer-policy", "no-referrer");
+  return res;
+}
+var json2 = (data, status = 200) => new Response(JSON.stringify(data), {
+  status,
+  headers: {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff"
+  }
+});
+
+// src/server/api.ts
+async function handleApi(req, url2, ctx) {
+  const { pathname } = url2;
+  if (pathname === "/api/review") {
+    return json2(ctx.review);
+  }
+  if (pathname === "/api/config") {
+    return json2({ roundtrip: ctx.roundtrip ?? false });
+  }
+  if (pathname === "/api/file-content") {
+    const path = url2.searchParams.get("path");
+    const side = url2.searchParams.get("side") === "base" ? "base" : "head";
+    if (!path)
+      return json2({ error: "missing ?path" }, 400);
+    if (!ctx.allowed.has(path))
+      return json2({ error: "unknown path" }, 403);
+    if (!isInside(ctx.cwd, path))
+      return json2({ error: "path outside repo" }, 400);
+    const content = await ctx.source.fileContent(path, side);
+    return json2({ path, side, language: languageOf(path), content });
+  }
+  if (pathname === "/api/done" && req.method === "POST") {
+    return ctx.done(req);
+  }
+  return null;
+}
+
+// src/server/done.ts
+var MAX_DONE_BODY = 256 * 1024;
+function doneHandler({ review, record: record3, finish: finish2 }) {
+  let finished = false;
+  return async (req) => {
+    if (finished)
+      return json2({ error: "this review was already submitted" }, 409);
+    const len = Number(req.headers.get("content-length") ?? "0");
+    if (len > MAX_DONE_BODY)
+      return json2({ error: "body too large" }, 413);
+    const text = await req.text();
+    let raw = {};
+    if (text.trim() !== "") {
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        return json2({ error: "body is not valid JSON" }, 400);
+      }
+    }
+    const parsed = parseDoneResult(raw);
+    if (!parsed.ok)
+      return json2({ error: parsed.error }, 400);
+    finished = true;
+    const answered = answeredFindings(review.findings, parsed.value.findings);
+    const result = {
+      ...parsed.value,
+      ...answered.length > 0 ? { answered } : {}
+    };
+    try {
+      record3?.(result);
+    } catch (e) {
+      console.error(`[review-buddy] could not record this round (${String(e)}).`);
+    }
+    setTimeout(() => finish2(result), 50);
+    return json2({ ok: true });
+  };
+}
+
+// src/server/guard.ts
+import { createHash, timingSafeEqual } from "crypto";
+var ALLOWED_HOSTS = new Set(["127.0.0.1", "localhost"]);
+function safeEqual(a, b) {
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+function refuse(req, url2, token) {
+  const host = (req.headers.get("host") ?? "").split(":")[0] ?? "";
+  if (!ALLOWED_HOSTS.has(host)) {
+    return json2({ error: "forbidden host" }, 403);
+  }
+  if (url2.pathname.startsWith("/api/")) {
+    const supplied = req.headers.get("x-review-buddy-token") ?? url2.searchParams.get("token");
+    if (!supplied || !safeEqual(supplied, token))
+      return json2({ error: "unauthorized" }, 401);
+  }
+  return null;
+}
+
+// src/server/static-files.ts
+import { existsSync as existsSync3 } from "fs";
+import { join as join4 } from "path";
+
+// src/server/placeholder.ts
+function placeholderHtml() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Review Buddy</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; margin: 0; padding: 2rem;
+         max-width: 960px; margin-inline: auto; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  .risk { font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px;
+          text-transform: uppercase; letter-spacing: .03em; }
+  .High { background:#fde2e1; color:#b42318; } .Medium { background:#fef0c7; color:#b54708; }
+  .Low { background:#dcfae6; color:#067647; }
+  .chapter { border:1px solid #e3e3e3; border-radius:10px; padding:1rem; margin:.6rem 0; }
+  .meta { color:#888; font-size:.85rem; }
+  pre { background:#f5f5f5; padding:1rem; border-radius:8px; overflow:auto; font-size:12px; }
+  button { font-size:1rem; padding:.6rem 1.4rem; border-radius:8px; border:0;
+           background:#1f6feb; color:#fff; cursor:pointer; margin-top:2rem; }
+  ul { padding-left:1.1rem; }
+</style>
+</head>
+<body>
+  <div id="app">Loading review\u2026</div>
+  <button id="done">Done \u2014 return to agent</button>
+<script type="module">
+  const esc = (s) => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const riskClass = (x) => (["Low","Medium","High"].includes(x) ? x : "Low");
+  const token = new URLSearchParams(location.search).get("token") || "";
+  const authHeaders = { "x-review-buddy-token": token };
+  const r = await (await fetch("/api/review", { headers: authHeaders })).json();
+  const kc = r.prologue.key_changes.map(k => '<li><b>'+esc(k.headline)+'</b> \u2014 '+esc(k.detail)+'</li>').join("");
+  const chapters = r.chapters.map(c =>
+    '<div class="chapter"><span class="risk '+riskClass(c.risk)+'">'+esc(c.risk)+'</span> '+
+    '<b>'+esc(c.title)+'</b> <span class="meta">+'+c.additions+' \u2212'+c.deletions+
+    ' \xB7 '+c.fileCount+' file(s)</span><p>'+esc(c.description)+'</p></div>').join("");
+  document.getElementById("app").innerHTML =
+    '<h1>'+esc(r.pr.title)+'</h1>'+
+    '<p class="meta">'+esc(r.pr.author)+' \xB7 '+esc(r.pr.base)+' \u2190 '+esc(r.pr.head)+
+    ' \xB7 +'+r.stats.additions+' \u2212'+r.stats.deletions+' across '+r.stats.filesChanged+' file(s)'+
+    (r.meta.aiGenerated ? ' \xB7 <b>AI-generated</b> by '+esc(r.meta.generatedBy) : '')+'</p>'+
+    '<h2>Why</h2><p>'+esc(r.prologue.why)+'</p>'+
+    '<h2>What</h2><p>'+esc(r.prologue.what)+'</p>'+
+    '<h2>Key changes</h2><ul>'+kc+'</ul>'+
+    '<h2>Review focus</h2><p>'+esc(r.prologue.review_focus.summary)+
+    ' <code>'+esc(r.prologue.review_focus.file)+'</code></p>'+
+    '<h2>Chapters</h2>'+chapters;
+  document.getElementById("done").onclick = async () => {
+    await fetch("/api/done", { method: "POST", headers: {"content-type":"application/json", ...authHeaders}, body: "{}" });
+    document.body.innerHTML = "<h1>Review submitted. You can close this tab.</h1>";
+  };
+</script>
+</body>
+</html>`;
+}
+
+// src/server/static-files.ts
+function serveStatic(pathname, uiDir) {
+  if (uiDir) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+    const rel = pathname === "/" ? "index.html" : decoded.replace(/^\/+/, "");
+    const safe = !rel.split("/").includes("..") && isInside(uiDir, rel);
+    const file2 = join4(uiDir, rel);
+    if (safe && existsSync3(file2))
+      return withViewerHeaders(new Response(Bun.file(file2)));
+    const index = join4(uiDir, "index.html");
+    if (existsSync3(index))
+      return withViewerHeaders(new Response(Bun.file(index)));
+  }
+  if (pathname === "/") {
+    return new Response(placeholderHtml(), {
+      headers: {
+        "content-type": "text/html",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer"
+      }
+    });
+  }
+  return new Response("Not found", { status: 404 });
+}
+
+// src/server/http.ts
+function startServer(ctx) {
+  let resolveDone;
+  const done = new Promise((res) => {
+    resolveDone = res;
+  });
+  const api2 = {
+    ...ctx,
+    allowed: allowedPaths(ctx.review),
+    done: doneHandler({ review: ctx.review, record: ctx.onDone, finish: resolveDone })
+  };
+  const token = crypto.randomUUID();
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    idleTimeout: 240,
+    async fetch(req) {
+      const url2 = new URL(req.url);
+      return refuse(req, url2, token) ?? await handleApi(req, url2, api2) ?? serveStatic(url2.pathname, ctx.uiDir);
+    }
+  });
+  const port = server.port ?? 0;
+  return {
+    port,
+    token,
+    url: `http://127.0.0.1:${port}/?token=${token}`,
+    warnings: ctx.review.warnings,
+    done,
+    stop: () => {
+      server.stop();
+      resolveDone({ superseded: true });
+    }
+  };
+}
+
 // ../../packages/core/src/rounds.ts
 var UNCOMPARABLE = "uncomparable";
 function fnv1a(text) {
@@ -24858,234 +25135,6 @@ function isReviewComment(v) {
   return typeof c.chapterIndex === "number" && typeof c.path === "string" && typeof c.body === "string" && typeof c.line === "number" && (c.side === "old" || c.side === "new");
 }
 
-// src/server/browser.ts
-import { spawn } from "child_process";
-function openBrowser(url2) {
-  const platform = process.platform;
-  const [cmd, args] = platform === "darwin" ? ["open", [url2]] : platform === "win32" ? ["cmd", ["/c", "start", "", url2]] : ["xdg-open", [url2]];
-  try {
-    const child = spawn(cmd, args, {
-      stdio: "ignore",
-      detached: true
-    });
-    child.on("error", () => {});
-    child.unref();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// src/server/http.ts
-import { createHash, timingSafeEqual } from "crypto";
-import { existsSync as existsSync3 } from "fs";
-import { join as join3, resolve, sep as sep2 } from "path";
-
-// ../../packages/core/src/viewer-csp.ts
-var VIEWER_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-
-// src/server/http.ts
-function isInside(root, rel) {
-  const r = resolve(root);
-  const t = resolve(root, rel);
-  return t === r || t.startsWith(r + sep2);
-}
-var ALLOWED_HOSTS = new Set(["127.0.0.1", "localhost"]);
-var MAX_DONE_BODY = 256 * 1024;
-function withViewerHeaders(res) {
-  res.headers.set("content-security-policy", VIEWER_CSP);
-  res.headers.set("x-content-type-options", "nosniff");
-  res.headers.set("referrer-policy", "no-referrer");
-  return res;
-}
-function safeEqual(a, b) {
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
-}
-var json2 = (data, status = 200) => new Response(JSON.stringify(data), {
-  status,
-  headers: {
-    "content-type": "application/json",
-    "cache-control": "no-store",
-    "referrer-policy": "no-referrer",
-    "x-content-type-options": "nosniff"
-  }
-});
-function startServer(ctx) {
-  let resolveDone;
-  const done = new Promise((res) => {
-    resolveDone = res;
-  });
-  let finished = false;
-  const allowed = allowedPaths(ctx.review);
-  const token = crypto.randomUUID();
-  const server = Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    idleTimeout: 240,
-    async fetch(req) {
-      const url2 = new URL(req.url);
-      const { pathname } = url2;
-      const host = (req.headers.get("host") ?? "").split(":")[0] ?? "";
-      if (!ALLOWED_HOSTS.has(host)) {
-        return json2({ error: "forbidden host" }, 403);
-      }
-      if (pathname.startsWith("/api/")) {
-        const supplied = req.headers.get("x-review-buddy-token") ?? url2.searchParams.get("token");
-        if (!supplied || !safeEqual(supplied, token))
-          return json2({ error: "unauthorized" }, 401);
-      }
-      if (pathname === "/api/review") {
-        return json2(ctx.review);
-      }
-      if (pathname === "/api/config") {
-        return json2({ roundtrip: ctx.roundtrip ?? false });
-      }
-      if (pathname === "/api/file-content") {
-        const path = url2.searchParams.get("path");
-        const side = url2.searchParams.get("side") === "base" ? "base" : "head";
-        if (!path)
-          return json2({ error: "missing ?path" }, 400);
-        if (!allowed.has(path))
-          return json2({ error: "unknown path" }, 403);
-        if (!isInside(ctx.cwd, path))
-          return json2({ error: "path outside repo" }, 400);
-        const content = await ctx.source.fileContent(path, side);
-        return json2({ path, side, language: languageOf(path), content });
-      }
-      if (pathname === "/api/done" && req.method === "POST") {
-        if (finished)
-          return json2({ error: "this review was already submitted" }, 409);
-        const len = Number(req.headers.get("content-length") ?? "0");
-        if (len > MAX_DONE_BODY)
-          return json2({ error: "body too large" }, 413);
-        const text = await req.text();
-        let raw = {};
-        if (text.trim() !== "") {
-          try {
-            raw = JSON.parse(text);
-          } catch {
-            return json2({ error: "body is not valid JSON" }, 400);
-          }
-        }
-        const parsed = parseDoneResult(raw);
-        if (!parsed.ok)
-          return json2({ error: parsed.error }, 400);
-        finished = true;
-        const answered = answeredFindings(ctx.review.findings, parsed.value.findings);
-        const body = {
-          ...parsed.value,
-          ...answered.length > 0 ? { answered } : {}
-        };
-        try {
-          ctx.onDone?.(body);
-        } catch (e) {
-          console.error(`[review-buddy] could not record this round (${String(e)}).`);
-        }
-        setTimeout(() => resolveDone(body), 50);
-        return json2({ ok: true });
-      }
-      if (ctx.uiDir) {
-        let decoded;
-        try {
-          decoded = decodeURIComponent(pathname);
-        } catch {
-          return new Response("Not found", { status: 404 });
-        }
-        const rel = pathname === "/" ? "index.html" : decoded.replace(/^\/+/, "");
-        const safe = !rel.split("/").includes("..") && isInside(ctx.uiDir, rel);
-        const file2 = join3(ctx.uiDir, rel);
-        if (safe && existsSync3(file2))
-          return withViewerHeaders(new Response(Bun.file(file2)));
-        const index = join3(ctx.uiDir, "index.html");
-        if (existsSync3(index))
-          return withViewerHeaders(new Response(Bun.file(index)));
-      }
-      if (pathname === "/") {
-        return new Response(placeholderHtml(), {
-          headers: {
-            "content-type": "text/html",
-            "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
-            "x-content-type-options": "nosniff",
-            "referrer-policy": "no-referrer"
-          }
-        });
-      }
-      return new Response("Not found", { status: 404 });
-    }
-  });
-  const port = server.port ?? 0;
-  return {
-    port,
-    token,
-    url: `http://127.0.0.1:${port}/?token=${token}`,
-    warnings: ctx.review.warnings,
-    done,
-    stop: () => {
-      server.stop();
-      resolveDone({ superseded: true });
-    }
-  };
-}
-function placeholderHtml() {
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Review Buddy</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; margin: 0; padding: 2rem;
-         max-width: 960px; margin-inline: auto; }
-  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
-  .risk { font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px;
-          text-transform: uppercase; letter-spacing: .03em; }
-  .High { background:#fde2e1; color:#b42318; } .Medium { background:#fef0c7; color:#b54708; }
-  .Low { background:#dcfae6; color:#067647; }
-  .chapter { border:1px solid #e3e3e3; border-radius:10px; padding:1rem; margin:.6rem 0; }
-  .meta { color:#888; font-size:.85rem; }
-  pre { background:#f5f5f5; padding:1rem; border-radius:8px; overflow:auto; font-size:12px; }
-  button { font-size:1rem; padding:.6rem 1.4rem; border-radius:8px; border:0;
-           background:#1f6feb; color:#fff; cursor:pointer; margin-top:2rem; }
-  ul { padding-left:1.1rem; }
-</style>
-</head>
-<body>
-  <div id="app">Loading review\u2026</div>
-  <button id="done">Done \u2014 return to agent</button>
-<script type="module">
-  const esc = (s) => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-  const riskClass = (x) => (["Low","Medium","High"].includes(x) ? x : "Low");
-  const token = new URLSearchParams(location.search).get("token") || "";
-  const authHeaders = { "x-review-buddy-token": token };
-  const r = await (await fetch("/api/review", { headers: authHeaders })).json();
-  const kc = r.prologue.key_changes.map(k => '<li><b>'+esc(k.headline)+'</b> \u2014 '+esc(k.detail)+'</li>').join("");
-  const chapters = r.chapters.map(c =>
-    '<div class="chapter"><span class="risk '+riskClass(c.risk)+'">'+esc(c.risk)+'</span> '+
-    '<b>'+esc(c.title)+'</b> <span class="meta">+'+c.additions+' \u2212'+c.deletions+
-    ' \xB7 '+c.fileCount+' file(s)</span><p>'+esc(c.description)+'</p></div>').join("");
-  document.getElementById("app").innerHTML =
-    '<h1>'+esc(r.pr.title)+'</h1>'+
-    '<p class="meta">'+esc(r.pr.author)+' \xB7 '+esc(r.pr.base)+' \u2190 '+esc(r.pr.head)+
-    ' \xB7 +'+r.stats.additions+' \u2212'+r.stats.deletions+' across '+r.stats.filesChanged+' file(s)'+
-    (r.meta.aiGenerated ? ' \xB7 <b>AI-generated</b> by '+esc(r.meta.generatedBy) : '')+'</p>'+
-    '<h2>Why</h2><p>'+esc(r.prologue.why)+'</p>'+
-    '<h2>What</h2><p>'+esc(r.prologue.what)+'</p>'+
-    '<h2>Key changes</h2><ul>'+kc+'</ul>'+
-    '<h2>Review focus</h2><p>'+esc(r.prologue.review_focus.summary)+
-    ' <code>'+esc(r.prologue.review_focus.file)+'</code></p>'+
-    '<h2>Chapters</h2>'+chapters;
-  document.getElementById("done").onclick = async () => {
-    await fetch("/api/done", { method: "POST", headers: {"content-type":"application/json", ...authHeaders}, body: "{}" });
-    document.body.innerHTML = "<h1>Review submitted. You can close this tab.</h1>";
-  };
-</script>
-</body>
-</html>`;
-}
-
 // src/server/round-store.ts
 import { createHash as createHash2 } from "crypto";
 import {
@@ -25097,24 +25146,18 @@ import {
   statSync,
   writeFileSync
 } from "fs";
-import { homedir } from "os";
-import { join as join4 } from "path";
+import { join as join5 } from "path";
 var MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 var FILE_MODE = 384;
 var DIR_MODE = 448;
-function roundsDir(env = process.env) {
-  const base = env.REVIEW_BUDDY_STATE_DIR?.trim();
-  return base ? join4(base, "rounds") : join4(homedir(), ".review-buddy", "rounds");
-}
 function roundKey(repoRoot, source = { type: "worktree" }) {
   return createHash2("sha256").update([repoRoot, source.type, source.ref ?? ""].join("\x00")).digest("hex").slice(0, 32);
 }
 function warn(action, e) {
   console.error(`[review-buddy] could not ${action} the round state (${String(e)}) \u2014 continuing.`);
 }
-function roundStore(repoRoot, source, env = process.env) {
-  const dir = roundsDir(env);
-  const file2 = join4(dir, `${roundKey(repoRoot, source)}.json`);
+function roundStore(dir, repoRoot, source) {
+  const file2 = join5(dir, `${roundKey(repoRoot, source)}.json`);
   return {
     read() {
       let text;
@@ -25148,8 +25191,7 @@ function roundStore(repoRoot, source, env = process.env) {
     }
   };
 }
-function cleanupRounds(env = process.env, now = Date.now()) {
-  const dir = roundsDir(env);
+function cleanupRounds(dir, now = Date.now()) {
   let removed = 0;
   let names;
   try {
@@ -25160,7 +25202,7 @@ function cleanupRounds(env = process.env, now = Date.now()) {
   for (const name of names) {
     if (!name.endsWith(".json"))
       continue;
-    const file2 = join4(dir, name);
+    const file2 = join5(dir, name);
     try {
       if (now - statSync(file2).mtimeMs <= MAX_AGE_MS)
         continue;
@@ -25171,21 +25213,11 @@ function cleanupRounds(env = process.env, now = Date.now()) {
   return removed;
 }
 
-// src/server/session.ts
-function uiDir() {
-  const root = pluginRoot();
-  if (!root)
-    return;
-  const dir = join5(root, "ui", "dist");
-  return existsSync4(join5(dir, "index.html")) ? dir : undefined;
-}
-function roundtripEnabled(env = process.env) {
-  const value = env.REVIEW_BUDDY_ROUNDTRIP?.trim().toLowerCase();
-  return !(value && ["0", "false", "off", "no"].includes(value));
-}
+// src/server/rounds.ts
 function openRounds(cwd, agent, diff, findings) {
-  const store = roundStore(repoToplevel(cwd) ?? cwd, agent.source);
-  cleanupRounds();
+  const dir = config2.roundsDir();
+  const store = roundStore(dir, repoToplevel(cwd) ?? cwd, agent.source);
+  cleanupRounds(dir);
   const parsed = parseDiff(diff);
   const current = fileFingerprints(parsed);
   const identities = findingIdentities(findings, parsed);
@@ -25224,17 +25256,26 @@ function applyRound(review, rounds) {
     console.error(`[review-buddy] ${hidden} finding(s) dismissed in an earlier round not shown.`);
   }
 }
+
+// src/server/session.ts
+function uiDir() {
+  const root = pluginRoot();
+  if (!root)
+    return;
+  const dir = join6(root, "ui", "dist");
+  return existsSync4(join6(dir, "index.html")) ? dir : undefined;
+}
 async function openReviewSession(agent, cwd, opts = {}) {
-  const source = localGitSource(cwd, agent.source, process.env.REVIEW_BUDDY_BASE);
+  const source = localGitSource(cwd, agent.source, config2.base());
   const diff = await source.diff();
   const pr = await source.pr();
-  const { review, warnings } = resolveReview(agent, diff, buildMeta({ generatedBy: process.env.REVIEW_BUDDY_MODEL ?? "claude" }), pr);
+  const { review, warnings } = resolveReview(agent, diff, buildMeta({ generatedBy: config2.model() }), pr);
   for (const w of warnings)
     console.error(`[review-buddy] ${w}`);
   if (source.headRef === null) {
     console.error("[review-buddy] PR head not fetchable \u2014 full-file expansion disabled.");
   }
-  const roundtrip = opts.roundtrip ?? roundtripEnabled();
+  const roundtrip = opts.roundtrip ?? config2.roundtrip();
   const rounds = opts.rounds ?? roundtrip ? openRounds(cwd, agent, diff, review.findings) : undefined;
   if (rounds)
     applyRound(review, rounds);
@@ -25247,14 +25288,13 @@ async function openReviewSession(agent, cwd, opts = {}) {
     onDone: rounds?.save
   });
   console.error(`[review-buddy] Review ready at ${server.url}`);
-  if (process.env.REVIEW_BUDDY_NO_OPEN) {
+  if (config2.noOpen()) {
     console.error(`[review-buddy] REVIEW_BUDDY_NO_OPEN set \u2014 not opening a browser.`);
   } else if (!openBrowser(server.url)) {
     console.error(`[review-buddy] Could not open a browser \u2014 open the URL above manually.`);
   }
   return server;
 }
-
 // src/mcp/standalone.ts
 var err = (text) => ({ content: [{ type: "text", text }], isError: true });
 var ok = (text) => ({ content: [{ type: "text", text }] });
@@ -25289,7 +25329,7 @@ function requireRepo(value, label) {
 function resolveStandaloneCwd(agentCwd) {
   if (agentCwd)
     return requireRepo(agentCwd, "the review's `cwd` field");
-  const envCwd = process.env.REVIEW_BUDDY_CWD;
+  const envCwd = config2.cwd();
   if (envCwd)
     return requireRepo(envCwd, "REVIEW_BUDDY_CWD");
   const top = repoToplevel(process.cwd());
@@ -25352,7 +25392,7 @@ var TOOL_DESCRIPTION = [
   ] : []
 ].join(" ");
 var root = pluginRoot();
-var pkg = root ? JSON.parse(readFileSync3(join6(root, "package.json"), "utf8")) : {};
+var pkg = root ? JSON.parse(readFileSync3(join7(root, "package.json"), "utf8")) : {};
 var server = new Server({ name: "review-buddy", version: pkg.version ?? "0.0.0" }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [{ name: "submit_review", description: TOOL_DESCRIPTION, inputSchema }]

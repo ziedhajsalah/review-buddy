@@ -9,11 +9,10 @@
  *
  * No Electron imports: tested with bun.
  */
-import type { ModelChoice, ReviewJobStatus } from "../../shared/ipc.ts";
-import { parseModelChoice } from "../../shared/models.ts";
-import { type GitHubApiSource, type PrRef, PrTooLargeError } from "../github/api-source.ts";
-import { parsePrArg } from "../github/pr-check.ts";
-import type { ReviewStore } from "../reviews.ts";
+import type { ModelChoice, ReviewJobStatus } from "../../shared/ipc/index.ts";
+import { parseModelChoice } from "../../shared/models/index.ts";
+import { type GitHubApiSource, type PrRef, PrTooLargeError, parsePrArg } from "../github/index.ts";
+import type { ReviewStore } from "../reviews/index.ts";
 import type { ReviewProgress, ReviewRunResult } from "./runner.ts";
 
 const MAX_STEPS = 50;
@@ -21,7 +20,8 @@ const MAX_STEPS = 50;
 export const MAX_RUNNING = 2;
 
 export interface ReviewJobDeps {
-  store: ReviewStore;
+  /** Where finished reviews go, and where a saved one is found. */
+  store: Pick<ReviewStore, "find" | "addPrReview">;
   /**
    * `signal` stops the PR's GitHub requests when the user stops the run;
    * `onProgress` gets steps that happen later, while the diff loads (a local

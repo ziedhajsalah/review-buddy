@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ReviewApiProvider } from "../review-api.tsx";
+import { ReviewApiProvider } from "../api/review-api.tsx";
 import {
   fakeResolvedReview,
   fakeReviewApi,

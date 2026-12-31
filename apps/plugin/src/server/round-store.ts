@@ -24,7 +24,6 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseRoundState, type RoundState } from "@review-buddy/core/rounds";
 import type { ReviewSource } from "@review-buddy/core/types";
@@ -35,12 +34,6 @@ const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 /** Owner-only, for both the folder and the files: a review is the user's business. */
 const FILE_MODE = 0o600;
 const DIR_MODE = 0o700;
-
-/** `~/.review-buddy/rounds`, or REVIEW_BUDDY_STATE_DIR/rounds when set. */
-export function roundsDir(env: NodeJS.ProcessEnv = process.env): string {
-  const base = env.REVIEW_BUDDY_STATE_DIR?.trim();
-  return base ? join(base, "rounds") : join(homedir(), ".review-buddy", "rounds");
-}
 
 /**
  * The file name for one change: a hash of the repo and what is being reviewed.
@@ -68,15 +61,10 @@ function warn(action: string, e: unknown): void {
 }
 
 /**
- * A store for one change. Creating it never throws; `read` on a change that
+ * A store for one change, in the folder `dir`. Creating it never throws; `read` on a change that
  * has no state yet (the first round) returns undefined.
  */
-export function roundStore(
-  repoRoot: string,
-  source?: ReviewSource,
-  env: NodeJS.ProcessEnv = process.env,
-): RoundStore {
-  const dir = roundsDir(env);
+export function roundStore(dir: string, repoRoot: string, source?: ReviewSource): RoundStore {
   const file = join(dir, `${roundKey(repoRoot, source)}.json`);
   return {
     read() {
@@ -118,8 +106,7 @@ export function roundStore(
  * Drop rounds nobody came back to. Called when a session opens, so the folder
  * does not grow without bound; one unreadable entry does not stop the sweep.
  */
-export function cleanupRounds(env: NodeJS.ProcessEnv = process.env, now = Date.now()): number {
-  const dir = roundsDir(env);
+export function cleanupRounds(dir: string, now = Date.now()): number {
   let removed = 0;
   let names: string[];
   try {

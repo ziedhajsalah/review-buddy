@@ -5,7 +5,7 @@
  * CommonJS: sandboxed preloads cannot load ES modules.
  */
 import { contextBridge, ipcRenderer } from "electron";
-import { type DesktopBridge, IPC, type ReviewJobStatus } from "../shared/ipc.ts";
+import { type DesktopBridge, IPC, type ReviewJobStatus } from "../shared/ipc/index.ts";
 
 const bridge: DesktopBridge = {
   review: {

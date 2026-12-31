@@ -23,15 +23,26 @@
     "smoke:desktop": "pnpm --filter @review-buddy/desktop smoke",
     "dist:desktop": "pnpm --filter @review-buddy/desktop dist",
     "gen:prompts": "bun run scripts/gen-prompts.ts",
-    "lint": "biome check .",
+    "lint": "biome check . && pnpm lint:architecture",
+    "lint:architecture": "eslint apps packages",
+    "test:architecture": "bun test ./architecture",
+    "typecheck:architecture": "tsc -p architecture/tsconfig.json",
     "format": "biome format --write .",
     "smoke:plugin": "pnpm --filter review-buddy smoke",
     "verify:dist-fresh": "git add --intent-to-add -- apps/plugin/ui/dist apps/plugin/dist && git diff --exit-code -- apps/plugin/ui/dist apps/plugin/dist",
     "verify:prompts-fresh": "pnpm gen:prompts && git add --intent-to-add -- apps/plugin/integrations packages/core/prompts && git diff --exit-code -- apps/plugin/integrations packages/core/prompts",
-    "verify": "pnpm lint && pnpm test:core && pnpm test && pnpm typecheck:core && pnpm typecheck && pnpm typecheck:viewer && pnpm typecheck:ui && pnpm typecheck:desktop && pnpm test:viewer && pnpm test:ui && pnpm test:desktop",
-    "verify:ci": "pnpm lint && pnpm test:core && pnpm test && pnpm typecheck:core && pnpm typecheck && pnpm typecheck:viewer && pnpm typecheck:desktop && pnpm build:ui && pnpm build:plugin && pnpm build:desktop && pnpm test:viewer && pnpm test:ui && pnpm test:desktop && pnpm verify:dist-fresh && pnpm verify:prompts-fresh && pnpm smoke:plugin"
+    "verify": "pnpm lint && pnpm typecheck:architecture && pnpm test:architecture && pnpm test:core && pnpm test && pnpm typecheck:core && pnpm typecheck && pnpm typecheck:viewer && pnpm typecheck:ui && pnpm typecheck:desktop && pnpm test:viewer && pnpm test:ui && pnpm test:desktop",
+    "verify:ci": "pnpm lint && pnpm typecheck:architecture && pnpm test:architecture && pnpm test:core && pnpm test && pnpm typecheck:core && pnpm typecheck && pnpm typecheck:viewer && pnpm typecheck:desktop && pnpm build:ui && pnpm build:plugin && pnpm build:desktop && pnpm test:viewer && pnpm test:ui && pnpm test:desktop && pnpm verify:dist-fresh && pnpm verify:prompts-fresh && pnpm smoke:plugin"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.3"
+    "@biomejs/biome": "^2.5.3",
+    "@types/node": "^22.19.21",
+    "@typescript-eslint/parser": "^8.79.0",
+    "bun-types": "^1.3.14",
+    "eslint": "^10.17.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-boundaries": "^7.4.5",
+    "jiti": "^2.7.0",
+    "typescript": "^5.9.3"
   }
 }

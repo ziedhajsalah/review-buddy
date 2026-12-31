@@ -10,10 +10,10 @@
  *
  * Dependencies are passed in (no Electron import), so this is tested with bun.
  */
-import type { GitHubListError, PullLabel, PullPage, PullSummary } from "../../shared/ipc.ts";
-import { GITHUB_API, githubHeaders } from "./auth.ts";
+import type { GitHubListError, PullLabel, PullPage, PullSummary } from "../../shared/ipc/index.ts";
+import { GITHUB_API, githubHeaders } from "./http.ts";
 import { checkPage, getListPage, type ListCallDeps } from "./list-call.ts";
-import { parseFullName } from "./repos.ts";
+import { parseFullName } from "./pr-ref.ts";
 
 export const PULLS_PER_PAGE = 30;
 const SIZE_READS_AT_ONCE = 8;

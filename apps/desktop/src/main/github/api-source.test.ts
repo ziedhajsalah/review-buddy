@@ -2,15 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDiff } from "@review-buddy/core/diff";
-import {
-  encodePath,
-  IncompleteDiffError,
-  MAX_FILE_BYTES,
-  openGitHubPr,
-  PrTooLargeError,
-  parsePrRef,
-} from "./api-source.ts";
-import type { FetchFn } from "./auth.ts";
+import { IncompleteDiffError, openGitHubPr, PrTooLargeError } from "./api-source.ts";
+import type { FetchFn } from "./http.ts";
+import { encodePath, MAX_FILE_BYTES } from "./pr-files.ts";
+import { parsePrRef } from "./pr-ref.ts";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dir, "fixtures", name), "utf8");
 

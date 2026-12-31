@@ -1,6 +1,6 @@
 import type { DisplaySettings } from "@review-buddy/core/types";
 import { type CSSProperties, useId } from "react";
-import { CODE_FONTS, codeFontStyle, FONT_SIZES, THEMES } from "../appearance.ts";
+import { CODE_FONTS, codeFontStyle, FONT_SIZES, THEMES } from "../lib/appearance.ts";
 import { cn } from "../lib/utils.ts";
 import { Button } from "./ui/button.tsx";
 import { Label } from "./ui/label.tsx";

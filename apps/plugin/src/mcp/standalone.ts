@@ -25,8 +25,8 @@ import {
 import { repoToplevel } from "@review-buddy/core/node/git";
 import type { AgentReview } from "@review-buddy/core/types";
 import { validateAgentReview } from "@review-buddy/core/validate";
-import type { RunningServer } from "../server/http.ts";
-import { openReviewSession } from "../server/session.ts";
+import { config } from "../runtime/index.ts";
+import { openReviewSession, type RunningServer } from "../server/index.ts";
 import type { StandaloneMode } from "./mode.ts";
 
 export interface ToolResult {
@@ -93,7 +93,7 @@ function requireRepo(value: string, label: string): string {
  */
 export function resolveStandaloneCwd(agentCwd?: string): string {
   if (agentCwd) return requireRepo(agentCwd, "the review's `cwd` field");
-  const envCwd = process.env.REVIEW_BUDDY_CWD;
+  const envCwd = config.cwd();
   if (envCwd) return requireRepo(envCwd, "REVIEW_BUDDY_CWD");
   const top = repoToplevel(process.cwd());
   if (top) return top;

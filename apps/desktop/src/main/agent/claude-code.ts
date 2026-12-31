@@ -12,7 +12,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
-import type { ClaudeCodeStatus } from "../../shared/ipc.ts";
+import type { ClaudeCodeStatus } from "../../shared/ipc/index.ts";
 
 /**
  * Where to look, in order: the PATH, then the usual install folders. Only

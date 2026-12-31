@@ -7,24 +7,24 @@
  * aborted as soon as the list is in.
  *
  * When Claude cannot be asked (not signed in, offline, no Claude Code), the
- * pickers fall back to the aliases in shared/models.ts, and a review still
+ * pickers fall back to the aliases in shared/models/index.ts, and a review still
  * runs: an alias this account does not have fails with "model_not_found",
  * which the runner already turns into a message for the user.
  *
  * The rules both sides need (which effort levels a model has, what a model
- * string may look like) live in shared/models.ts, so main checks what the
+ * string may look like) live in shared/models/index.ts, so main checks what the
  * renderer sends with the same code the pickers show.
  *
  * No Electron imports: tested with bun and a fake `query`.
  */
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
-import type { ClaudeModelCatalog, ClaudeModelOption } from "../../shared/ipc.ts";
+import type { ClaudeModelCatalog, ClaudeModelOption } from "../../shared/ipc/index.ts";
 import {
   FALLBACK_MODELS,
   isModelValue,
   REVIEW_EFFORTS,
   toReviewEffort,
-} from "../../shared/models.ts";
+} from "../../shared/models/index.ts";
 
 /** How Claude Code lists its own default among the models. */
 const DEFAULT_ROW = "default";

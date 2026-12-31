@@ -9,6 +9,7 @@ import { join, sep } from "node:path";
 import { promisify } from "node:util";
 import { checksFromRollup, ciMetadata } from "../checks.ts";
 import type { PrMetadata } from "../types.ts";
+import type { FileSide } from "../viewer-api.ts";
 
 /** git's hash of the empty tree — used to diff a repo with no commits yet. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -261,7 +262,7 @@ export function prBaseRef(cwd: string, headSha: string, baseBranch: string): str
 export function fileContent(
   cwd: string,
   path: string,
-  side: "base" | "head",
+  side: FileSide,
   baseRef: string,
   headRef?: string | null,
 ): string {

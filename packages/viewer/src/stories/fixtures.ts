@@ -1,6 +1,6 @@
 import type { ResolvedFile, ResolvedReview } from "@review-buddy/core/types";
-import type { ReviewApi } from "../review-api.tsx";
-import { DEFAULT_SETTINGS } from "../settings.ts";
+import type { ReviewApi } from "../api/review-api.tsx";
+import { DEFAULT_SETTINGS } from "../lib/displaySettings.ts";
 
 export { DEFAULT_SETTINGS };
 

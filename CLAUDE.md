@@ -60,12 +60,13 @@ review-buddy/
 │   ├── src/mcp/server.ts      # MCP server exposing submit_review (+ standalone dispatch)
 │   ├── src/mcp/standalone.ts  # non-Claude harnesses: submit_review does capture+serve itself
 │   ├── src/cli/index.ts       # PreToolUse hook entry (open-review)
-│   ├── src/server/            # session lifecycle, local HTTP server, browser open
+│   ├── src/server/            # session lifecycle, local HTTP server (http → guard, api, static-files), browser open
+│   ├── src/runtime/           # REVIEW_BUDDY_* env config + plugin root (the only reader of the environment)
 │   ├── ui/                    # Vite entry: <ReviewViewer api={httpReviewApi} /> (token auth); COMMITTED build in ui/dist
 │   ├── integrations/          # Cursor / VS Code Copilot / Codex MCP configs + GENERATED review prompts
 │   ├── examples/hooks.json    # example plugin hook config (installed-binary form)
 │   └── scripts/               # build-plugin.ts (bundles → dist/), smoke-plugin.ts (runs apps/plugin alone)
-├── apps/desktop/              # Electron desktop app (in progress, see apps/desktop/README.md): main (window, app:// + CSP, IPC, Agent SDK `--agent-check` running the user's installed `claude` (found in PATH / install folders or chosen in Settings, at least the SDK's `claudeCodeVersion`; not shipped in the installers), GitHub login: gh or a pasted token in safeStorage, never sent to the renderer; `GitHubApiSource` = ReviewDataSource over the GitHub REST API, `--pr-check`; a PR too large for the API's diff gets it from git in a small local copy (userData/clones: the PR's two commits, depth 1, no blobs), listed and deletable in Settings; agent runner = Agent SDK `query()` with only in-process `get_pr_diff` / `read_file` / `submit_review` tools and the desktop prompt; review jobs, 2 at a time, with phases pushed to the renderer and typed errors, and a system notification when one ends while the app is in the background (a click opens it); finished reviews saved per PR head in userData/reviews and reopened without a run, with Done kept; from Done, "Post to GitHub…" posts the verdict (approve / request changes / comment) and summary as a GitHub PR review of the reviewed commit, after a confirm step that shows the exact text (`post-review.ts`; refused if the PR moved on); the model and thinking effort are chosen in Settings and can be overridden per run from the PR list (`agent/models.ts` asks the installed Claude Code's `supportedModels()`, `shared/models.ts` holds the rules both sides check); viewed state stays in the renderer's localStorage), preload (window.reviewBuddy = { review, github, claude }), renderer (repo list start screen: `GET /user/repos`, recently used first → a repo's open PRs with sizes and review state, review one or several; top-bar PR box + job progress + <ReviewViewer api={ipcReviewApi} />); `dist` = installer for this OS (dmg/zip, NSIS, AppImage; unsigned; no Claude Code inside), `package` = electron-builder --dir
+├── apps/desktop/              # Electron desktop app (in progress, see apps/desktop/README.md): main (window, app:// + CSP, IPC, Agent SDK `--agent-check` running the user's installed `claude` (found in PATH / install folders or chosen in Settings, at least the SDK's `claudeCodeVersion`; not shipped in the installers), GitHub login: gh or a pasted token in safeStorage, never sent to the renderer; `GitHubApiSource` = ReviewDataSource over the GitHub REST API, `--pr-check`; a PR too large for the API's diff gets it from git in a small local copy (userData/clones: the PR's two commits, depth 1, no blobs), listed and deletable in Settings; agent runner = Agent SDK `query()` with only in-process `get_pr_diff` / `read_file` / `submit_review` tools and the desktop prompt; review jobs, 2 at a time, with phases pushed to the renderer and typed errors, and a system notification when one ends while the app is in the background (a click opens it); finished reviews saved per PR head in userData/reviews and reopened without a run, with Done kept; from Done, "Post to GitHub…" posts the verdict (approve / request changes / comment) and summary as a GitHub PR review of the reviewed commit, after a confirm step that shows the exact text (`post-review.ts`; refused if the PR moved on); the model and thinking effort are chosen in Settings and can be overridden per run from the PR list (`agent/models.ts` asks the installed Claude Code's `supportedModels()`, `shared/models/` holds the rules both sides check); viewed state stays in the renderer's localStorage), preload (window.reviewBuddy = { review, github, claude }), renderer (repo list start screen: `GET /user/repos`, recently used first → a repo's open PRs with sizes and review state, review one or several; top-bar PR box + job progress + <ReviewViewer api={ipcReviewApi} />); `dist` = installer for this OS (dmg/zip, NSIS, AppImage; unsigned; no Claude Code inside), `package` = electron-builder --dir
 ├── packages/core/             # @review-buddy/core — runtime-neutral (no Bun/Node/DOM APIs; its typecheck enforces it)
 │   ├── src/types.ts           # shared agent + UI/server contracts
 │   ├── src/diff.ts            # git diff parser
@@ -76,19 +77,23 @@ review-buddy/
 │   ├── src/messages.ts        # agent-facing feedback text (resolution notes, request-changes)
 │   ├── src/meta.ts            # review meta
 │   ├── src/source.ts          # ReviewDataSource: where the diff, PR metadata, and file bytes come from
+│   ├── src/viewer-api.ts      # what the viewer gets from its host: FileContent, DoneResult, ViewerConfig
 │   ├── src/viewer-csp.ts      # VIEWER_CSP: the one CSP for every app that shows the viewer (plugin server, desktop renderer)
 │   ├── src/node/              # Node-only (no Bun APIs): git/gh capture + LocalGitSource; own tsconfig.node.json
 │   ├── schemas/review.schema.json # JSON Schema = submit_review inputSchema
 │   └── prompts/               # review-template.md (ONE template, {{#standalone}}/{{#desktop}} blocks) → `pnpm gen:prompts` → integration prompts + review-desktop.md
 ├── packages/viewer/           # @review-buddy/viewer — the review UI (React 19 + Tailwind v4 + @pierre/diffs), no app shell
 │   ├── src/ReviewViewer.tsx   # <ReviewViewer api /> — validates the review, overview ↔ chapters
-│   ├── src/review-api.tsx     # ReviewApi (reviewKey, getReview, getFileContent, getConfig, done, afterDone) + context; HTTP in the plugin, IPC in desktop
+│   ├── src/api/review-api.tsx # ReviewApi (reviewKey, getReview, getFileContent, getConfig, done, afterDone) + context; HTTP in the plugin, IPC in desktop
+│   ├── src/{lib,hooks,components}/ # layers: lib (pure) ← hooks ← components
 │   ├── src/ui.ts              # `@review-buddy/viewer/ui`: the shadcn primitives (Button, Card, …) for the apps' own screens
 │   ├── src/theme.css          # tokens + base styles; each app's CSS imports it AND adds `@source` for packages/viewer/src
 │   └── src/stories/fixtures.ts # fixtures + fakeReviewApi() for stories and tests
+├── architecture/              # module table (modules.ts) → ESLint rules (rules.ts) + tests that they bite; root eslint.config.ts
 ├── docs/
 │   ├── PRD.md                 # product requirements (source of truth for UX)
 │   ├── ARCHITECTURE.md        # data sources, flow, hook+server, endpoints, phasing
+│   ├── MODULES.md             # who may import whom, how to add a module
 │   ├── HARNESSES.md           # running Review Buddy in Cursor / Copilot / Codex
 │   ├── review-contract.md     # agent contract vs UI/server contract + examples
 │   └── build-plan.md          # shipped/deferred ledger + phased breakdown
@@ -96,6 +101,8 @@ review-buddy/
 ```
 
 **Workspace:** pnpm installs (`pnpm-workspace.yaml`: `packages/*`, `apps/*`, `apps/plugin/ui`); Bun runs the plugin and the tests. **Installed plugins run the committed bundles in `apps/plugin/dist/`** (`server.js`, `hook.js`; core, zod and the MCP SDK inlined) — no `node_modules`, no auto-install, and nothing outside `apps/plugin` (Claude Code copies only the marketplace `source` folder). After changing plugin or core source, run `pnpm build:plugin` and commit `apps/plugin/dist/` (CI's `verify:dist-fresh` fails otherwise; `pnpm smoke:plugin` copies `apps/plugin` alone and runs the bundles with auto-install disabled). The plugin source imports `@review-buddy/core` through a `workspace:*` dev dependency; it is only needed to build and test. The viewer uses **relative imports** (not `@/`), because each app builds its source with the app's own Vite config; it never fetches by itself — data comes from the `ReviewApi` the app passes in. See `docs/DESIGN-desktop-app-shared-code.md` and `docs/backlog-desktop-app.md`.
+
+**Module boundaries are linted.** `architecture/modules.ts` says what each module may import and do (env, network, storage, IPC, …); `pnpm lint` fails on anything else, and `eslint-disable` has no effect. Import another module through its `index.ts`, keep desktop features independent of each other, and widen the table only on purpose. See `docs/MODULES.md`.
 
 ## Phase 1 (shipped)
 

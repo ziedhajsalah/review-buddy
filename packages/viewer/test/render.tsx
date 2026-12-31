@@ -1,6 +1,6 @@
 import { type RenderOptions, render } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
-import { type ReviewApi, ReviewApiProvider } from "../src/review-api.tsx";
+import { type ReviewApi, ReviewApiProvider } from "../src/api/review-api.tsx";
 import { fakeReviewApi } from "../src/stories/fixtures.ts";
 
 /** render() inside a ReviewApiProvider (a fake in-memory api by default). */

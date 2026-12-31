@@ -1,13 +1,16 @@
 import type { ResolvedReview } from "@review-buddy/core/types";
 import { useEffect, useState } from "react";
-import { ChapterReview, ReviewSubmitted } from "./components/ChapterReview.tsx";
+import { type ReviewApi, ReviewApiProvider, useReviewApi } from "./api/review-api.tsx";
+import { ChapterReview } from "./components/ChapterReview.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Overview } from "./components/Overview.tsx";
+import { ReviewSubmitted } from "./components/ReviewSubmitted.tsx";
+import { seedViewedFromRound } from "./hooks/seedViewed.ts";
+import { useTabTitle } from "./hooks/useTabTitle.ts";
+import { useView } from "./hooks/useView.ts";
 import { parseReview } from "./lib/reviewSchema.ts";
-import { seedViewedFromRound } from "./lib/rounds.ts";
-import { tabTitleFor, useTabTitle } from "./lib/tabTitle.ts";
-import { useView, type View } from "./lib/view.ts";
-import { type ReviewApi, ReviewApiProvider, useReviewApi } from "./review-api.tsx";
+import { tabTitleFor } from "./lib/tabTitle.ts";
+import type { View } from "./lib/view.ts";
 import { ReviewWorkerPoolProvider } from "./workerPool.tsx";
 
 /**

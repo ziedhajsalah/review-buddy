@@ -725,7 +725,7 @@ Acceptance criteria:
     alias-or-id pattern and an effort must be one of the five levels
     (`parseModelChoice`), so a page cannot pass an argument to Claude Code.
     The settings file is read through the same check — it is editable by hand.
-    The rules both sides need live in `shared/models.ts` (no SDK, no
+    The rules both sides need live in `shared/models/` (no SDK, no
     Electron), so the pickers and main agree by construction.
   - A failed ask is not an error the user must clear: the pickers fall back to
     the aliases Opus / Sonnet / Haiku and say why. A model this account does

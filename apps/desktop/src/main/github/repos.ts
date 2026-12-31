@@ -14,10 +14,11 @@
  *
  * Dependencies are passed in (no Electron import), so this is tested with bun.
  */
-import type { GitHubListError, RepoPage, RepoSummary } from "../../shared/ipc.ts";
-import { isRepoName } from "./api-source.ts";
-import { GITHUB_API, githubHeaders } from "./auth.ts";
+
+import type { GitHubListError, RepoPage, RepoSummary } from "../../shared/ipc/index.ts";
+import { GITHUB_API, githubHeaders } from "./http.ts";
 import { checkPage, getListPage, type ListCallDeps } from "./list-call.ts";
+import { parseFullName } from "./pr-ref.ts";
 
 export const REPOS_PER_PAGE = 100;
 /** How many recently used repos are kept. */
@@ -61,14 +62,6 @@ export function toRepoSummary(json: unknown): RepoSummary | null {
     description: typeof r.description === "string" ? r.description : null,
     pushedAt: typeof r.pushed_at === "string" ? r.pushed_at : null,
   };
-}
-
-/** `owner/name` with both parts safe in a URL path, or null. */
-export function parseFullName(value: unknown): { owner: string; repo: string } | null {
-  if (typeof value !== "string") return null;
-  const [owner, repo, ...rest] = value.split("/");
-  if (rest.length || !owner || !repo || !isRepoName(owner) || !isRepoName(repo)) return null;
-  return { owner, repo };
 }
 
 export class GitHubRepos {

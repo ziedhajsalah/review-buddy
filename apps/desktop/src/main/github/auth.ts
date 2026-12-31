@@ -10,18 +10,15 @@
  *
  * Dependencies are passed in (no Electron import), so this is tested with bun.
  */
-import type { GitHubStatus } from "../../shared/ipc.ts";
-import type { TokenStore } from "./token-store.ts";
 
-export const GITHUB_API = "https://api.github.com";
+import type { GitHubStatus } from "../../shared/ipc/index.ts";
+import { type FetchFn, GITHUB_API, githubHeaders } from "./http.ts";
+import type { TokenStore } from "./token-store.ts";
 
 export interface GitHubUser {
   login: string;
   name: string | null;
 }
-
-/** `fetch`, narrowed to what is used (main passes Electron's net.fetch). */
-export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface GitHubAuthDeps {
   fetch: FetchFn;
@@ -34,16 +31,6 @@ export interface GitHubAuthDeps {
 
 /** GitHub said no (401): the token is wrong, expired or revoked. */
 export class TokenRejectedError extends Error {}
-
-/** Headers for every GitHub REST call made with this token. */
-export function githubHeaders(token: string): Record<string, string> {
-  return {
-    authorization: `Bearer ${token}`,
-    accept: "application/vnd.github+json",
-    "x-github-api-version": "2022-11-28",
-    "user-agent": "review-buddy-desktop",
-  };
-}
 
 export async function fetchUser(fetchFn: FetchFn, token: string): Promise<GitHubUser> {
   let res: Response;

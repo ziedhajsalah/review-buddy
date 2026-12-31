@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PostedReview } from "../../shared/ipc.ts";
+import type { PostedReview } from "../../shared/ipc/index.ts";
 import {
   githubError,
   MAX_REVIEW_BODY,

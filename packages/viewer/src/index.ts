@@ -1,4 +1,4 @@
-export { clearReviewFileState } from "./lib/chapterFileSet.ts";
+export type { DoneResult, FileContent, ReviewApi } from "./api/review-api.tsx";
+export { clearReviewFileState } from "./hooks/chapterFileSet.ts";
 export { ReviewViewer } from "./ReviewViewer.tsx";
-export type { DoneResult, FileContent, ReviewApi } from "./review-api.tsx";
 export { ReviewWorkerPoolProvider } from "./workerPool.tsx";

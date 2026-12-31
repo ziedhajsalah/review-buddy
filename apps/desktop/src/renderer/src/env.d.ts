@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "../../shared/ipc.ts";
+import { type DesktopBridge } from "../../shared/ipc/index.ts";
 
 declare global {
   interface Window {

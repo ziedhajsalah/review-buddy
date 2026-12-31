@@ -10,6 +10,7 @@
  * (no shell, no file writes). The diff the agent reads and the diff
  * resolveReview parses are the same string, passed in once.
  */
+
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { parseDiff } from "@review-buddy/core/diff";
 import { resolutionNotesMessage } from "@review-buddy/core/messages";
@@ -18,8 +19,9 @@ import { resolveReview } from "@review-buddy/core/resolve";
 import reviewSchema from "@review-buddy/core/review.schema.json" with { type: "json" };
 import type { AgentReview, PrMetadata, ResolvedReview } from "@review-buddy/core/types";
 import { validateAgentReview } from "@review-buddy/core/validate";
+import type { FileSide } from "@review-buddy/core/viewer-api";
 import { z } from "zod";
-import type { ReviewPhase } from "../../shared/ipc.ts";
+import type { ReviewPhase } from "../../shared/ipc/index.ts";
 
 export const SERVER_NAME = "review-buddy";
 export const TOOL_NAMES = ["get_pr_diff", "read_file", "submit_review"] as const;
@@ -129,7 +131,7 @@ export interface ReviewToolsInput {
   /** The PR diff: read by the agent AND resolved against. */
   diff: string;
   /** Full file text (source C); "" = unavailable; throws for paths not in the PR. */
-  fileContent(path: string, side: "base" | "head"): Promise<string>;
+  fileContent(path: string, side: FileSide): Promise<string>;
   /** The model name for the review's meta. */
   generatedBy(): string;
   /** A short line for the app's progress view, with the phase it belongs to. */

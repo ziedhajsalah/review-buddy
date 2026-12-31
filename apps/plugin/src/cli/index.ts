@@ -26,8 +26,8 @@ import {
 } from "@review-buddy/core/messages";
 import type { AgentReview } from "@review-buddy/core/types";
 import { validateAgentReview } from "@review-buddy/core/validate";
-import type { DoneResult } from "../server/http.ts";
-import { openReviewSession, roundtripEnabled, type SessionOptions } from "../server/session.ts";
+import { config } from "../runtime/index.ts";
+import { openReviewSession, type SessionOptions, type SessionResult } from "../server/index.ts";
 
 interface HookEvent {
   tool_name?: string;
@@ -36,7 +36,7 @@ interface HookEvent {
 }
 
 interface ServeResult {
-  done: DoneResult;
+  done: SessionResult;
   warnings: readonly string[];
 }
 
@@ -104,7 +104,7 @@ async function runOpenReview(): Promise<never> {
     allow("Review Buddy received no valid review payload; proceeding.");
   }
 
-  const roundtrip = roundtripEnabled();
+  const roundtrip = config.roundtrip();
   let result: ServeResult;
   try {
     result = await serveAndBlock(agent as AgentReview, cwd, { roundtrip });
@@ -134,7 +134,7 @@ async function runDev(args: string[]): Promise<void> {
   const agent = JSON.parse(readFileSync(args[i + 1]!, "utf8")) as AgentReview;
   const cwdIdx = args.indexOf("--cwd");
   const cwd = cwdIdx !== -1 && args[cwdIdx + 1] ? args[cwdIdx + 1]! : process.cwd();
-  const roundtrip = roundtripEnabled();
+  const roundtrip = config.roundtrip();
   const { done } = await serveAndBlock(agent, cwd, { roundtrip });
   const feedback = !roundtrip
     ? undefined

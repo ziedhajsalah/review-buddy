@@ -128,7 +128,7 @@ docs/                # PRD, ARCHITECTURE, review-contract, build-plan, HARNESSES
 
 The repo is a [pnpm](https://pnpm.io) workspace: the plugin (`apps/plugin`: MCP server + hook, and `apps/plugin/ui`, the Vite entry that builds its viewer), the review UI (`packages/viewer`), and the shared review logic (`packages/core`). pnpm installs everything; [Bun](https://bun.sh) still runs the backend, the scripts, and the tests. Versions: pnpm from `package.json` `packageManager`, Bun from `.bun-version`.
 
-`pnpm verify` is the fast local loop (tests + typechecks); `pnpm verify:ci` is the exact gate CI runs on every pull request and on pushes to `main`/`develop` (it adds the UI and plugin builds, the committed-artifact freshness checks, and the plugin smoke test). Run `pnpm verify:ci` before opening a PR.
+`pnpm verify` is the fast local loop (tests + typechecks); `pnpm verify:ci` is the exact gate CI runs on every pull request and on pushes to `main`/`develop` (it adds the UI and plugin builds, the committed-artifact freshness checks, and the plugin smoke test). Run `pnpm verify:ci` before opening a PR. The lint also enforces which module may import which: see [`docs/MODULES.md`](docs/MODULES.md).
 
 ```bash
 pnpm install           # all workspace deps (backend + viewer), from pnpm-lock.yaml

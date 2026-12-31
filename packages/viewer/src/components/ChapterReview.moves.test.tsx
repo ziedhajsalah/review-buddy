@@ -2,6 +2,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { PatchDiffProps } from "@pierre/diffs/react";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { diffsReactStub } from "../../test/diffs-stub.tsx";
 import { renderWithApi } from "../../test/render.tsx";
 import { fakeReviewWithMoves } from "../stories/fixtures.ts";
 
@@ -16,6 +17,7 @@ function FakePatchDiff({ lineAnnotations = [], renderAnnotation }: PatchDiffProp
   );
 }
 mock.module("@pierre/diffs/react", () => ({
+  ...diffsReactStub,
   PatchDiff: FakePatchDiff,
   FileDiff: () => null,
 }));

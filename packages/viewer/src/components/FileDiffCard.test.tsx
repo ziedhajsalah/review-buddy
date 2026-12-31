@@ -5,9 +5,10 @@ import type { PatchDiffProps } from "@pierre/diffs/react";
 import type { ResolvedFile, ResolvedFinding } from "@review-buddy/core/types";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { diffsReactStub } from "../../test/diffs-stub.tsx";
 import { renderWithApi } from "../../test/render.tsx";
 import type { LineComment } from "../lib/comments.ts";
-import { DEFAULT_SETTINGS } from "../settings.ts";
+import { DEFAULT_SETTINGS } from "../lib/displaySettings.ts";
 import { fakeReviewApi } from "../stories/fixtures.ts";
 
 // Like @pierre/diffs: the annotation slots are keyed by index, and the gutter
@@ -38,6 +39,7 @@ function FakeDiff({
   );
 }
 mock.module("@pierre/diffs/react", () => ({
+  ...diffsReactStub,
   PatchDiff: FakeDiff,
   FileDiff: FakeDiff,
 }));

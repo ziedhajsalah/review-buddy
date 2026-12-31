@@ -3,7 +3,7 @@ import { afterEach, expect, mock, test } from "bun:test";
 import type { DisplaySettings } from "@review-buddy/core/types";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { DEFAULT_SETTINGS } from "../settings.ts";
+import { DEFAULT_SETTINGS } from "../lib/displaySettings.ts";
 import { DisplaySettingsBar } from "./DisplaySettingsBar.tsx";
 
 afterEach(() => {

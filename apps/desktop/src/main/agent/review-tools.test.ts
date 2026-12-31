@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import fixture from "../fixture/review.json" with { type: "json" };
+import fixture from "../../fixture/review.json" with { type: "json" };
 import { connectMcp } from "./mcp-test-client.ts";
 import {
   ALLOWED_TOOLS,

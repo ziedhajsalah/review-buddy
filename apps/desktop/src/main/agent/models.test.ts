@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
-import type { ClaudeModelCatalog } from "../../shared/ipc.ts";
-import { FALLBACK_MODELS } from "../../shared/models.ts";
+import type { ClaudeModelCatalog } from "../../shared/ipc/index.ts";
+import { FALLBACK_MODELS } from "../../shared/models/index.ts";
 import { fetchSupportedModels, ModelCatalog, type ModelsQueryFn } from "./models.ts";
 
 const DEFAULT_ROW = {

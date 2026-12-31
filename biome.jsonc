@@ -27,6 +27,10 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "suspicious": {
+        // A cycle means two modules are really one.
+        "noImportCycles": "error"
+      },
       "style": {
         // Postfix `!` after explicit bounds/containment checks is deliberate with noUncheckedIndexedAccess.
         "noNonNullAssertion": "off"

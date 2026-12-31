@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { loadFixtureReview } from "../fixture/index.ts";
-import type { GitHubApiSource, PrRef } from "../github/api-source.ts";
-import { PrTooLargeError } from "../github/api-source.ts";
-import { ReviewStore } from "../reviews.ts";
+import { loadFixtureReview } from "../../fixture/index.ts";
+import { type GitHubApiSource, type PrRef, PrTooLargeError } from "../github/index.ts";
+import { ReviewStore } from "../reviews/index.ts";
 import { ClaudeCodeError } from "./claude-code.ts";
 import { MAX_FINISHED, MAX_RUNNING, type ReviewJobDeps, ReviewJobs } from "./review-job.ts";
 import type { ReviewRunResult } from "./runner.ts";

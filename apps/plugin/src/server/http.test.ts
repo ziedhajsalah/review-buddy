@@ -7,7 +7,8 @@ import { captureDiff, capturePr, fileContent, resolveBase } from "@review-buddy/
 import { localGitSource } from "@review-buddy/core/node/local-source";
 import { resolveReview } from "@review-buddy/core/resolve";
 import type { AgentReview, PrMetadata, ResolvedReview, ReviewMeta } from "@review-buddy/core/types";
-import { type DoneResult, type RunningServer, startServer } from "./http.ts";
+import { startServer } from "./http.ts";
+import type { RunningServer, SessionResult } from "./types.ts";
 
 let dir: string;
 let server: RunningServer;
@@ -346,7 +347,7 @@ describe("HTTP server", () => {
   });
 
   test("POST /api/done hands what the reviewer sent to onDone, before done resolves", async () => {
-    const seen: DoneResult[] = [];
+    const seen: SessionResult[] = [];
     const s = startServer({
       review,
       cwd: dir,
@@ -415,7 +416,7 @@ describe("HTTP server", () => {
   });
 
   test("a second verdict is refused: one review, one verdict, one recorded round", async () => {
-    const seen: DoneResult[] = [];
+    const seen: SessionResult[] = [];
     const s = startServer({
       review,
       cwd: dir,
