@@ -62,6 +62,26 @@ async function waitForText(page: Page, text: string, present = true): Promise<vo
   throw new Error(`FAIL: timed out waiting for "${text}" to ${present ? "appear" : "disappear"}`);
 }
 
+/**
+ * Only the area under the top bar scrolls, never the window's page: an
+ * absolutely positioned element that escapes that area would make the page
+ * taller than the window (a second scrollbar, and empty space at the end).
+ */
+async function checkOneScroller(page: Page, screen: string): Promise<void> {
+  const { content, window, inner } = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    return {
+      content: document.documentElement.scrollHeight,
+      window: document.documentElement.clientHeight,
+      inner: main.scrollHeight - main.clientHeight,
+    };
+  });
+  check(
+    content <= window,
+    `${screen}: the page does not scroll (page ${content}px, window ${window}px, content scrolls ${inner}px)`,
+  );
+}
+
 const userDataDir = mkdtempSync(join(tmpdir(), "rb-desktop-smoke-"));
 
 // Two saved reviews (US-16), as earlier runs would have left them: one of the
@@ -74,7 +94,10 @@ const OLD_5 = "e".repeat(40);
   const dir = join(userDataDir, "reviews");
   const { review: fixture } = await loadFixtureReview();
   // By @mona, like the fake PR list: the login (@octocat) may approve it.
-  const review = { ...fixture, pr: { ...fixture.pr, author: "mona" } };
+  // With checks, so the overview has the Evidence card (its status marks carry
+  // screen-reader text: see checkOneScroller).
+  const checks = [{ name: "CI / test", status: "failed" }];
+  const review = { ...fixture, pr: { ...fixture.pr, author: "mona", checks } };
   const index = [];
   for (const [n, headSha] of [
     [12, HEAD_12],
@@ -493,6 +516,19 @@ try {
     !(await page.getByText("This review is for an older commit").isVisible()),
     "Open review shows the saved review at once, with no out-of-date banner",
   );
+  // In a window too short for the overview.
+  const setHeight = (height: number) =>
+    app.evaluate(({ BrowserWindow }, h) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setContentSize(win.getContentSize()[0]!, h);
+    }, height);
+  const fullHeight = await page.evaluate(() => window.innerHeight);
+  await setHeight(400);
+  await page.waitForFunction((h) => window.innerHeight < h, fullHeight);
+  await page.getByText("CI / test").waitFor({ state: "attached" });
+  await checkOneScroller(page, "the overview");
+  await setHeight(fullHeight);
+  await page.waitForFunction((h) => window.innerHeight === h, fullHeight);
   // Done on it (US-17): the review says so, and so does the PR list.
   await page.getByText("Retry backoff with jitter").first().click();
   await page.getByRole("switch", { name: "viewed" }).first().click();

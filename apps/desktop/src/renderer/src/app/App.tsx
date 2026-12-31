@@ -192,7 +192,9 @@ export function App({ bridge }: { bridge: DesktopBridge }) {
       {blocked && screen !== "settings" ? (
         <BlockedBanner reason={blocked} onOpenSettings={openSettings} />
       ) : null}
-      <main className="min-h-0 flex-1 overflow-auto">
+      {/* `relative`: absolutely positioned content (such as `sr-only` text)
+          scrolls with this area instead of making the whole page taller. */}
+      <main className="relative min-h-0 flex-1 overflow-auto">
         <div hidden={screen !== "repos"}>
           <RepoList
             bridge={bridge.github}
