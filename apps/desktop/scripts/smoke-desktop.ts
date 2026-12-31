@@ -24,7 +24,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
-import { loadFixtureReview } from "../src/main/fixture/index.ts";
+import { loadFixtureReview } from "../src/fixture/index.ts";
 
 const appDir = join(import.meta.dirname, "..");
 const flag = process.argv.indexOf("--executable");
@@ -66,7 +66,7 @@ const userDataDir = mkdtempSync(join(tmpdir(), "rb-desktop-smoke-"));
 
 // Two saved reviews (US-16), as earlier runs would have left them: one of the
 // current head of octo-org/widgets#12, one of an older head of #5. Written
-// here in the saved format (src/main/review-cache.ts), so a format change
+// here in the saved format (src/main/reviews/review-cache.ts), so a format change
 // that would lose users' saved reviews fails this test.
 const HEAD_12 = "12".padStart(40, "c");
 const OLD_5 = "e".repeat(40);

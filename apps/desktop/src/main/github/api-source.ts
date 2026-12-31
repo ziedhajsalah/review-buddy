@@ -20,13 +20,9 @@
 import { type ParsedFile, parseDiff } from "@review-buddy/core/diff";
 import type { ReviewDataSource } from "@review-buddy/core/source";
 import type { PrMetadata } from "@review-buddy/core/types";
-import { type FetchFn, GITHUB_API, githubHeaders } from "./auth.ts";
-
-export interface PrRef {
-  owner: string;
-  repo: string;
-  number: number;
-}
+import { errorText, type GitHubDeps, repoCalls } from "./http.ts";
+import { type DiffFileInfo, prFileReader } from "./pr-files.ts";
+import { type PrRef, parsePrRef, SHA } from "./pr-ref.ts";
 
 export interface GitHubApiSource extends ReviewDataSource {
   readonly ref: PrRef;
@@ -36,16 +32,6 @@ export interface GitHubApiSource extends ReviewDataSource {
   readonly baseSha: string;
   /** The diff's files, as a saved review keeps them for its file reads. */
   files(): Promise<DiffFileInfo[]>;
-}
-
-/** What a file read needs from the diff: the names, the kind of change, binary. */
-export type DiffFileInfo = Pick<ParsedFile, "path" | "oldPath" | "changeType" | "binary">;
-
-interface GitHubDeps {
-  fetch: FetchFn;
-  token: () => Promise<string>;
-  /** Cancels every request (the user stopped the review). */
-  signal?: AbortSignal;
 }
 
 /** What `largeDiff` gets: the PR, its two commits, and whether it is public. */
@@ -66,99 +52,10 @@ export interface OpenDeps extends GitHubDeps {
   largeDiff?: (pr: LargePr) => Promise<string>;
 }
 
-/** GETs on one repository with the app's token, and errors in words. */
-function repoCalls(ref: PrRef, deps: GitHubDeps) {
-  const repoUrl = `${GITHUB_API}/repos/${ref.owner}/${ref.repo}`;
-  const label = `${ref.owner}/${ref.repo}#${ref.number}`;
-  const get = async (url: string, accept?: string): Promise<Response> => {
-    const headers = githubHeaders(await deps.token());
-    if (accept) headers.accept = accept;
-    try {
-      return await deps.fetch(url, { headers, signal: deps.signal });
-    } catch (e) {
-      throw new Error(`Could not reach GitHub (${e instanceof Error ? e.message : String(e)}).`);
-    }
-  };
-  const fail = async (res: Response, what: string): Promise<never> => {
-    const message = await errorMessage(res);
-    if (res.status === 404)
-      throw new Error(`${what}: not found, or the token cannot see ${label}.`);
-    throw new Error(`${what}: GitHub answered ${res.status}${message ? ` (${message})` : ""}.`);
-  };
-  return { repoUrl, label, get, fail };
-}
-
-/**
- * Source C over the GitHub API: the bytes of the PR's own files at its head
- * or merge base. An open PR uses it, and so does a saved review (US-16),
- * which keeps the file list and the two SHAs.
- */
-export function prFileReader(
-  prRef: PrRef,
-  shas: { headSha: string; baseSha: string },
-  files: () => Promise<Map<string, DiffFileInfo>>,
-  deps: GitHubDeps,
-): ReviewDataSource["fileContent"] {
-  const ref = parsePrRef(prRef);
-  if (!SHA.test(shas.headSha) || !SHA.test(shas.baseSha)) throw new Error("Not commit SHAs.");
-  const { repoUrl, get, fail } = repoCalls(ref, deps);
-  return async (path, side) => {
-    // Only the PR's own files (the same set as allowedPaths of the resolved
-    // review: resolution keeps every diff file).
-    const file = (await files()).get(path);
-    if (!file) throw new Error(`unknown path: ${path}`);
-    if (file.binary) return "";
-    if (side === "head" && file.changeType === "deleted") return "";
-    if (side === "base" && file.changeType === "added") return "";
-    // A renamed file has its old name on the base side.
-    const repoPath = side === "base" ? (file.oldPath ?? path) : path;
-    const sha = side === "base" ? shas.baseSha : shas.headSha;
-    const res = await get(
-      `${repoUrl}/contents/${encodePath(repoPath)}?ref=${sha}`,
-      "application/vnd.github.raw+json",
-    );
-    if (res.status === 404) return "";
-    if (!res.ok) await fail(res, `${repoPath} at ${sha.slice(0, 7)}`);
-    if (Number(res.headers.get("content-length") ?? 0) > MAX_FILE_BYTES) return "";
-    const text = await res.text();
-    return text.length > MAX_FILE_BYTES ? "" : text;
-  };
-}
-
 /** GitHub will not send this PR's diff: too many files or lines. */
 export class PrTooLargeError extends Error {}
 /** The diff GitHub sent does not match the PR: not shown, never as complete. */
 export class IncompleteDiffError extends Error {}
-
-/** Bigger files are not expanded (the viewer would not cope anyway). */
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
-const SHA = /^[0-9a-f]{40}$/;
-
-/** A GitHub owner or repository name that is safe in a URL path. */
-export function isRepoName(s: string): boolean {
-  return NAME.test(s) && s !== "." && s !== "..";
-}
-
-/** Checks a PR reference before it goes into a URL. */
-export function parsePrRef(ref: PrRef): PrRef {
-  const { owner, repo, number } = ref;
-  if (!isRepoName(owner) || !isRepoName(repo)) {
-    throw new Error(`Not a GitHub repository: ${owner}/${repo}`);
-  }
-  if (!Number.isSafeInteger(number) || number < 1) throw new Error(`Not a PR number: ${number}`);
-  return { owner, repo, number };
-}
-
-/** A repo path as URL path segments, each encoded; no empty, "." or ".." segment. */
-export function encodePath(path: string): string {
-  const parts = path.split("/");
-  if (parts.some((p) => p === "" || p === "." || p === "..")) {
-    throw new Error(`Unsafe path: ${path}`);
-  }
-  return parts.map(encodeURIComponent).join("/");
-}
 
 interface PullJson {
   title?: string;
@@ -302,22 +199,4 @@ function checkComplete(label: string, pull: PullJson, files: ParsedFile[]): void
     `The diff GitHub sent for ${label} (${show(got)}) does not match the PR (${show(want)}). ` +
       "The PR may have changed while loading, or GitHub cut the diff. Try again; a partial diff is never shown.",
   );
-}
-
-/** The `message` of a GitHub error answer, or "". */
-export async function errorMessage(res: Response): Promise<string> {
-  try {
-    return errorText(await res.text());
-  } catch {
-    return "";
-  }
-}
-
-function errorText(body: string): string {
-  try {
-    const message = (JSON.parse(body) as { message?: unknown }).message;
-    return typeof message === "string" ? message : "";
-  } catch {
-    return "";
-  }
 }

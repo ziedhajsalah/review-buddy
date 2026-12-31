@@ -18523,7 +18523,7 @@ class JSONSchemaGenerator {
 }
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/core/json-schema.js
 var exports_json_schema = {};
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s) {
   const schema = s;
   return !!schema._zod;
@@ -20930,7 +20930,7 @@ function date4(params) {
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/classic/external.js
 config(en_default());
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -21765,7 +21765,7 @@ class UrlElicitationRequiredError extends McpError {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
@@ -21774,7 +21774,7 @@ function isTerminal(status) {
 var ignoreOverride = Symbol("Let zodToJsonSchema decide on which parser to use");
 // ../../node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@4.4.3/node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 function getMethodLiteral(schema) {
   const shape = getObjectShape(schema);
   const methodSchema = shape?.method;
@@ -21795,7 +21795,7 @@ function parseWithCompat(schema, data) {
   return result.data;
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 60000;
 
 class Protocol {
@@ -22636,7 +22636,7 @@ function mergeCapabilities(base, additional) {
   return result;
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
 function createDefaultAjvInstance() {
@@ -22676,7 +22676,7 @@ class AjvJsonSchemaValidator {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 class ExperimentalServerTasks {
   constructor(_server) {
     this._server = _server;
@@ -22754,7 +22754,7 @@ class ExperimentalServerTasks {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -22789,7 +22789,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 class Server extends Protocol {
   constructor(_serverInfo, options) {
     super(options);
@@ -23122,10 +23122,10 @@ class Server extends Protocol {
   }
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process3 from "process";
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 class ReadBuffer {
   append(chunk) {
     this._buffer = this._buffer ? Buffer.concat([this._buffer, chunk]) : chunk;
@@ -23155,7 +23155,7 @@ function serializeMessage(message) {
 `;
 }
 
-// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// ../../node_modules/.pnpm/@modelcontextprotocol+sdk@1.29.0_supports-color@7.2.0_zod@4.4.3/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 class StdioServerTransport {
   constructor(_stdin = process3.stdin, _stdout = process3.stdout) {
     this._stdin = _stdin;
@@ -23354,7 +23354,15 @@ var review_schema_default = {
   }
 };
 
-// src/plugin-root.ts
+// src/runtime/config.ts
+var config2 = {
+  base: () => process.env.REVIEW_BUDDY_BASE,
+  model: () => process.env.REVIEW_BUDDY_MODEL ?? "claude",
+  roundtrip: () => !!process.env.REVIEW_BUDDY_ROUNDTRIP,
+  noOpen: () => !!process.env.REVIEW_BUDDY_NO_OPEN,
+  cwd: () => process.env.REVIEW_BUDDY_CWD
+};
+// src/runtime/plugin-root.ts
 import { existsSync } from "fs";
 import { dirname, join } from "path";
 function pluginRoot() {
@@ -23367,7 +23375,6 @@ function pluginRoot() {
   }
   return dir;
 }
-
 // src/mcp/mode.ts
 function standaloneMode(argv = process.argv) {
   for (const arg of argv) {
@@ -24090,32 +24097,23 @@ function openBrowser(url2) {
   }
 }
 
-// src/server/http.ts
-import { createHash, timingSafeEqual } from "crypto";
-import { existsSync as existsSync3 } from "fs";
-import { join as join3, resolve, sep as sep2 } from "path";
-
-// ../../packages/core/src/viewer-csp.ts
-var VIEWER_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-
-// src/server/http.ts
+// src/server/paths.ts
+import { resolve, sep as sep2 } from "path";
 function isInside(root, rel) {
   const r = resolve(root);
   const t = resolve(root, rel);
   return t === r || t.startsWith(r + sep2);
 }
-var ALLOWED_HOSTS = new Set(["127.0.0.1", "localhost"]);
-var MAX_DONE_BODY = 256 * 1024;
+
+// ../../packages/core/src/viewer-csp.ts
+var VIEWER_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " + "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+// src/server/responses.ts
 function withViewerHeaders(res) {
   res.headers.set("content-security-policy", VIEWER_CSP);
   res.headers.set("x-content-type-options", "nosniff");
   res.headers.set("referrer-policy", "no-referrer");
   return res;
-}
-function safeEqual(a, b) {
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
 }
 var json2 = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -24126,100 +24124,69 @@ var json2 = (data, status = 200) => new Response(JSON.stringify(data), {
     "x-content-type-options": "nosniff"
   }
 });
-function startServer(ctx) {
-  let resolveDone;
-  const done = new Promise((res) => {
-    resolveDone = res;
-  });
-  const allowed = allowedPaths(ctx.review);
-  const token = crypto.randomUUID();
-  const server = Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    idleTimeout: 240,
-    async fetch(req) {
-      const url2 = new URL(req.url);
-      const { pathname } = url2;
-      const host = (req.headers.get("host") ?? "").split(":")[0] ?? "";
-      if (!ALLOWED_HOSTS.has(host)) {
-        return json2({ error: "forbidden host" }, 403);
-      }
-      if (pathname.startsWith("/api/")) {
-        const supplied = req.headers.get("x-review-buddy-token") ?? url2.searchParams.get("token");
-        if (!supplied || !safeEqual(supplied, token))
-          return json2({ error: "unauthorized" }, 401);
-      }
-      if (pathname === "/api/review") {
-        return json2(ctx.review);
-      }
-      if (pathname === "/api/config") {
-        return json2({ roundtrip: ctx.roundtrip ?? false });
-      }
-      if (pathname === "/api/file-content") {
-        const path = url2.searchParams.get("path");
-        const side = url2.searchParams.get("side") === "base" ? "base" : "head";
-        if (!path)
-          return json2({ error: "missing ?path" }, 400);
-        if (!allowed.has(path))
-          return json2({ error: "unknown path" }, 403);
-        if (!isInside(ctx.cwd, path))
-          return json2({ error: "path outside repo" }, 400);
-        const content = await ctx.source.fileContent(path, side);
-        return json2({ path, side, language: languageOf(path), content });
-      }
-      if (pathname === "/api/done" && req.method === "POST") {
-        const len = Number(req.headers.get("content-length") ?? "0");
-        if (len > MAX_DONE_BODY)
-          return json2({ error: "body too large" }, 413);
-        let body = {};
-        try {
-          body = await req.json();
-        } catch {}
-        setTimeout(() => resolveDone(body), 50);
-        return json2({ ok: true });
-      }
-      if (ctx.uiDir) {
-        let decoded;
-        try {
-          decoded = decodeURIComponent(pathname);
-        } catch {
-          return new Response("Not found", { status: 404 });
-        }
-        const rel = pathname === "/" ? "index.html" : decoded.replace(/^\/+/, "");
-        const safe = !rel.split("/").includes("..") && isInside(ctx.uiDir, rel);
-        const file2 = join3(ctx.uiDir, rel);
-        if (safe && existsSync3(file2))
-          return withViewerHeaders(new Response(Bun.file(file2)));
-        const index = join3(ctx.uiDir, "index.html");
-        if (existsSync3(index))
-          return withViewerHeaders(new Response(Bun.file(index)));
-      }
-      if (pathname === "/") {
-        return new Response(placeholderHtml(), {
-          headers: {
-            "content-type": "text/html",
-            "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
-            "x-content-type-options": "nosniff",
-            "referrer-policy": "no-referrer"
-          }
-        });
-      }
-      return new Response("Not found", { status: 404 });
-    }
-  });
-  const port = server.port ?? 0;
-  return {
-    port,
-    token,
-    url: `http://127.0.0.1:${port}/?token=${token}`,
-    warnings: ctx.review.warnings,
-    done,
-    stop: () => {
-      server.stop();
-      resolveDone({ superseded: true });
-    }
-  };
+
+// src/server/api.ts
+var MAX_DONE_BODY = 256 * 1024;
+async function handleApi(req, url2, ctx) {
+  const { pathname } = url2;
+  if (pathname === "/api/review") {
+    return json2(ctx.review);
+  }
+  if (pathname === "/api/config") {
+    return json2({ roundtrip: ctx.roundtrip ?? false });
+  }
+  if (pathname === "/api/file-content") {
+    const path = url2.searchParams.get("path");
+    const side = url2.searchParams.get("side") === "base" ? "base" : "head";
+    if (!path)
+      return json2({ error: "missing ?path" }, 400);
+    if (!ctx.allowed.has(path))
+      return json2({ error: "unknown path" }, 403);
+    if (!isInside(ctx.cwd, path))
+      return json2({ error: "path outside repo" }, 400);
+    const content = await ctx.source.fileContent(path, side);
+    return json2({ path, side, language: languageOf(path), content });
+  }
+  if (pathname === "/api/done" && req.method === "POST") {
+    const len = Number(req.headers.get("content-length") ?? "0");
+    if (len > MAX_DONE_BODY)
+      return json2({ error: "body too large" }, 413);
+    let body = {};
+    try {
+      body = await req.json();
+    } catch {}
+    setTimeout(() => ctx.onDone(body), 50);
+    return json2({ ok: true });
+  }
+  return null;
 }
+
+// src/server/guard.ts
+import { createHash, timingSafeEqual } from "crypto";
+var ALLOWED_HOSTS = new Set(["127.0.0.1", "localhost"]);
+function safeEqual(a, b) {
+  const ha = createHash("sha256").update(a).digest();
+  const hb = createHash("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+function refuse(req, url2, token) {
+  const host = (req.headers.get("host") ?? "").split(":")[0] ?? "";
+  if (!ALLOWED_HOSTS.has(host)) {
+    return json2({ error: "forbidden host" }, 403);
+  }
+  if (url2.pathname.startsWith("/api/")) {
+    const supplied = req.headers.get("x-review-buddy-token") ?? url2.searchParams.get("token");
+    if (!supplied || !safeEqual(supplied, token))
+      return json2({ error: "unauthorized" }, 401);
+  }
+  return null;
+}
+
+// src/server/static-files.ts
+import { existsSync as existsSync3 } from "fs";
+import { join as join3 } from "path";
+
+// src/server/placeholder.ts
 function placeholderHtml() {
   return `<!doctype html>
 <html lang="en">
@@ -24278,6 +24245,68 @@ function placeholderHtml() {
 </html>`;
 }
 
+// src/server/static-files.ts
+function serveStatic(pathname, uiDir) {
+  if (uiDir) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+    const rel = pathname === "/" ? "index.html" : decoded.replace(/^\/+/, "");
+    const safe = !rel.split("/").includes("..") && isInside(uiDir, rel);
+    const file2 = join3(uiDir, rel);
+    if (safe && existsSync3(file2))
+      return withViewerHeaders(new Response(Bun.file(file2)));
+    const index = join3(uiDir, "index.html");
+    if (existsSync3(index))
+      return withViewerHeaders(new Response(Bun.file(index)));
+  }
+  if (pathname === "/") {
+    return new Response(placeholderHtml(), {
+      headers: {
+        "content-type": "text/html",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer"
+      }
+    });
+  }
+  return new Response("Not found", { status: 404 });
+}
+
+// src/server/http.ts
+function startServer(ctx) {
+  let resolveDone;
+  const done = new Promise((res) => {
+    resolveDone = res;
+  });
+  const api2 = { ...ctx, allowed: allowedPaths(ctx.review), onDone: resolveDone };
+  const token = crypto.randomUUID();
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    idleTimeout: 240,
+    async fetch(req) {
+      const url2 = new URL(req.url);
+      return refuse(req, url2, token) ?? await handleApi(req, url2, api2) ?? serveStatic(url2.pathname, ctx.uiDir);
+    }
+  });
+  const port = server.port ?? 0;
+  return {
+    port,
+    token,
+    url: `http://127.0.0.1:${port}/?token=${token}`,
+    warnings: ctx.review.warnings,
+    done,
+    stop: () => {
+      server.stop();
+      resolveDone({ superseded: true });
+    }
+  };
+}
+
 // src/server/session.ts
 function uiDir() {
   const root = pluginRoot();
@@ -24287,10 +24316,10 @@ function uiDir() {
   return existsSync4(join4(dir, "index.html")) ? dir : undefined;
 }
 async function openReviewSession(agent, cwd, opts = {}) {
-  const source = localGitSource(cwd, agent.source, process.env.REVIEW_BUDDY_BASE);
+  const source = localGitSource(cwd, agent.source, config2.base());
   const diff = await source.diff();
   const pr = await source.pr();
-  const { review, warnings } = resolveReview(agent, diff, buildMeta({ generatedBy: process.env.REVIEW_BUDDY_MODEL ?? "claude" }), pr);
+  const { review, warnings } = resolveReview(agent, diff, buildMeta({ generatedBy: config2.model() }), pr);
   for (const w of warnings)
     console.error(`[review-buddy] ${w}`);
   if (source.headRef === null) {
@@ -24301,17 +24330,16 @@ async function openReviewSession(agent, cwd, opts = {}) {
     cwd,
     source,
     uiDir: uiDir(),
-    roundtrip: opts.roundtrip ?? !!process.env.REVIEW_BUDDY_ROUNDTRIP
+    roundtrip: opts.roundtrip ?? config2.roundtrip()
   });
   console.error(`[review-buddy] Review ready at ${server.url}`);
-  if (process.env.REVIEW_BUDDY_NO_OPEN) {
+  if (config2.noOpen()) {
     console.error(`[review-buddy] REVIEW_BUDDY_NO_OPEN set \u2014 not opening a browser.`);
   } else if (!openBrowser(server.url)) {
     console.error(`[review-buddy] Could not open a browser \u2014 open the URL above manually.`);
   }
   return server;
 }
-
 // src/mcp/standalone.ts
 var err = (text) => ({ content: [{ type: "text", text }], isError: true });
 var ok = (text) => ({ content: [{ type: "text", text }] });
@@ -24349,7 +24377,7 @@ function requireRepo(value, label) {
 function resolveStandaloneCwd(agentCwd) {
   if (agentCwd)
     return requireRepo(agentCwd, "the review's `cwd` field");
-  const envCwd = process.env.REVIEW_BUDDY_CWD;
+  const envCwd = config2.cwd();
   if (envCwd)
     return requireRepo(envCwd, "REVIEW_BUDDY_CWD");
   const top = repoToplevel(process.cwd());

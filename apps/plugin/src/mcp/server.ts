@@ -25,7 +25,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import reviewSchema from "@review-buddy/core/review.schema.json";
-import { pluginRoot } from "../plugin-root.ts";
+import { pluginRoot } from "../runtime/index.ts";
 import { standaloneMode } from "./mode.ts";
 // Static on purpose, though only standalone mode uses it: with a dynamic
 // import(), Bun's bundler wraps the shared zod modules in lazy initializers,

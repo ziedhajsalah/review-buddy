@@ -18,9 +18,10 @@ import { buildMeta } from "@review-buddy/core/meta";
 import { localGitSource } from "@review-buddy/core/node/local-source";
 import { resolveReview } from "@review-buddy/core/resolve";
 import type { AgentReview } from "@review-buddy/core/types";
-import { pluginRoot } from "../plugin-root.ts";
+import { config, pluginRoot } from "../runtime/index.ts";
 import { openBrowser } from "./browser.ts";
-import { type RunningServer, startServer } from "./http.ts";
+import { startServer } from "./http.ts";
+import type { RunningServer } from "./types.ts";
 
 function uiDir(): string | undefined {
   const root = pluginRoot();
@@ -50,13 +51,13 @@ export async function openReviewSession(
 ): Promise<RunningServer> {
   // Capture the authoritative diff (source B) matching what the agent reviewed;
   // the same source then serves full-file reads (source C).
-  const source = localGitSource(cwd, agent.source, process.env.REVIEW_BUDDY_BASE);
+  const source = localGitSource(cwd, agent.source, config.base());
   const diff = await source.diff();
   const pr = await source.pr();
   const { review, warnings } = resolveReview(
     agent,
     diff,
-    buildMeta({ generatedBy: process.env.REVIEW_BUDDY_MODEL ?? "claude" }),
+    buildMeta({ generatedBy: config.model() }),
     pr,
   );
   for (const w of warnings) console.error(`[review-buddy] ${w}`);
@@ -69,10 +70,10 @@ export async function openReviewSession(
     cwd,
     source,
     uiDir: uiDir(),
-    roundtrip: opts.roundtrip ?? !!process.env.REVIEW_BUDDY_ROUNDTRIP,
+    roundtrip: opts.roundtrip ?? config.roundtrip(),
   });
   console.error(`[review-buddy] Review ready at ${server.url}`);
-  if (process.env.REVIEW_BUDDY_NO_OPEN) {
+  if (config.noOpen()) {
     console.error(`[review-buddy] REVIEW_BUDDY_NO_OPEN set — not opening a browser.`);
   } else if (!openBrowser(server.url)) {
     console.error(`[review-buddy] Could not open a browser — open the URL above manually.`);

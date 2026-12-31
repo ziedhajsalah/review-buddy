@@ -7,7 +7,8 @@ import { captureDiff, capturePr, fileContent, resolveBase } from "@review-buddy/
 import { localGitSource } from "@review-buddy/core/node/local-source";
 import { resolveReview } from "@review-buddy/core/resolve";
 import type { AgentReview, PrMetadata, ReviewMeta } from "@review-buddy/core/types";
-import { type RunningServer, startServer } from "./http.ts";
+import { startServer } from "./http.ts";
+import type { RunningServer } from "./types.ts";
 
 let dir: string;
 let server: RunningServer;

@@ -1,13 +1,11 @@
 /// <reference types="bun-types" />
 import { afterEach, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { diffsReactStub } from "../../test/diffs-stub.tsx";
 import { renderWithApi } from "../../test/render.tsx";
 import { fakeResolvedReview, fakeReviewApi } from "../stories/fixtures.ts";
 
-mock.module("@pierre/diffs/react", () => ({
-  PatchDiff: () => <div data-testid="patch-diff" />,
-  FileDiff: () => null,
-}));
+mock.module("@pierre/diffs/react", () => diffsReactStub);
 
 const { ChapterReview } = await import("./ChapterReview.tsx");
 

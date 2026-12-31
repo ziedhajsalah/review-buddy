@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import recorded from "./fixtures/repo-review-buddy.json" with { type: "json" };
 import { hasNextPage } from "./list-call.ts";
-import { GitHubRepos, MAX_RECENT, parseFullName, REPOS_PER_PAGE, toRepoSummary } from "./repos.ts";
+import { parseFullName } from "./pr-ref.ts";
+import { GitHubRepos, MAX_RECENT, REPOS_PER_PAGE, toRepoSummary } from "./repos.ts";
 
 const API = "https://api.github.com";
 

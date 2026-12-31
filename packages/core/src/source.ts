@@ -4,6 +4,7 @@
  * repo (node/local-source.ts); the desktop app will read the GitHub API.
  */
 import type { PrMetadata } from "./types.ts";
+import type { FileSide } from "./viewer-api.ts";
 
 export interface ReviewDataSource {
   /** The authoritative unified diff (source B) that resolveReview parses. */
@@ -16,5 +17,5 @@ export interface ReviewDataSource {
    * as an empty file. Callers restrict `path` to the review's files
    * (allowedPaths) before asking.
    */
-  fileContent(path: string, side: "base" | "head"): Promise<string>;
+  fileContent(path: string, side: FileSide): Promise<string>;
 }

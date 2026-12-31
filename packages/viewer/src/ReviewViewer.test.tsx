@@ -2,6 +2,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { diffsReactStub } from "../test/diffs-stub.tsx";
 import { fakeResolvedReview, fakeReviewApi } from "./stories/fixtures.ts";
 
 // The real pool loads a Vite `?worker` module, which only exists in a Vite build.
@@ -9,10 +10,7 @@ mock.module("./workerPool.tsx", () => ({
   ReviewWorkerPoolProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
-mock.module("@pierre/diffs/react", () => ({
-  PatchDiff: () => null,
-  FileDiff: () => null,
-}));
+mock.module("@pierre/diffs/react", () => diffsReactStub);
 
 const { ReviewViewer } = await import("./ReviewViewer.tsx");
 afterEach(() => {

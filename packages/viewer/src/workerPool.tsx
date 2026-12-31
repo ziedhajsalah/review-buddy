@@ -5,7 +5,7 @@ import { WorkerPoolContextProvider } from "@pierre/diffs/react";
 // @ts-expect-error Vite ?worker virtual module (no ambient types in this package)
 import DiffsWorker from "@pierre/diffs/worker/worker.js?worker";
 import type { ReactNode } from "react";
-import { DEFAULT_SETTINGS, granularityToLineDiffType, THEME } from "./settings.ts";
+import { DEFAULT_SETTINGS, granularityToLineDiffType, THEME } from "./lib/displaySettings.ts";
 
 const poolOptions: WorkerPoolOptions = {
   poolSize: Math.min(Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1), 3),

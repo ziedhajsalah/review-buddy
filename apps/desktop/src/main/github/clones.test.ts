@@ -3,17 +3,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PrClones } from "./clones.ts";
 import {
   authHeader,
   findGits,
   type GitRun,
   gitCandidates,
   gitConfigEnv,
-  PrClones,
   parseGitVersion,
   parseProgress,
   runGit,
-} from "./clones.ts";
+} from "./git.ts";
 
 describe("gitCandidates", () => {
   test("the PATH (absolute folders only), then the usual folders", () => {

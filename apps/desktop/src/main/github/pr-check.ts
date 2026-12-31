@@ -5,22 +5,7 @@
  * PR screens exist.
  */
 import { parseDiff } from "@review-buddy/core/diff";
-import {
-  type GitHubApiSource,
-  IncompleteDiffError,
-  type PrRef,
-  PrTooLargeError,
-  parsePrRef,
-} from "./api-source.ts";
-
-/** "owner/repo#123" or "https://github.com/owner/repo/pull/123". */
-export function parsePrArg(value: string): PrRef {
-  const m =
-    /^([^/#\s]+)\/([^/#\s]+)#(\d+)$/.exec(value.trim()) ??
-    /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)\/?$/.exec(value.trim());
-  if (!m) throw new Error(`Expected owner/repo#123 or a github.com PR URL, got "${value}"`);
-  return parsePrRef({ owner: m[1]!, repo: m[2]!, number: Number(m[3]) });
-}
+import { type GitHubApiSource, IncompleteDiffError, PrTooLargeError } from "./api-source.ts";
 
 export interface PrCheckResult {
   ok: boolean;

@@ -17,8 +17,8 @@ import { readFileSync } from "node:fs";
 import { requestChangesMessage, resolutionNotesMessage } from "@review-buddy/core/messages";
 import type { AgentReview } from "@review-buddy/core/types";
 import { validateAgentReview } from "@review-buddy/core/validate";
-import type { DoneResult } from "../server/http.ts";
-import { openReviewSession } from "../server/session.ts";
+import { config } from "../runtime/index.ts";
+import { openReviewSession, type SessionResult } from "../server/index.ts";
 
 interface HookEvent {
   tool_name?: string;
@@ -27,7 +27,7 @@ interface HookEvent {
 }
 
 interface ServeResult {
-  done: DoneResult;
+  done: SessionResult;
   warnings: readonly string[];
 }
 
@@ -99,7 +99,7 @@ async function runOpenReview(): Promise<never> {
     allow("Review Buddy hit an error rendering the review; proceeding.");
   }
   const notes = resolutionNotesMessage(result.warnings);
-  if (process.env.REVIEW_BUDDY_ROUNDTRIP && result.done.verdict === "request_changes") {
+  if (config.roundtrip() && result.done.verdict === "request_changes") {
     deny(requestChangesMessage(result.done.summary), notes);
   }
   allow("Review viewed by the human.", notes);

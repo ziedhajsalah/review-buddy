@@ -4,9 +4,9 @@ import type {
   Options,
   Query,
 } from "@anthropic-ai/claude-agent-sdk";
-import { fixtureSource } from "../fixture/index.ts";
-import fixture from "../fixture/review.json" with { type: "json" };
-import { PrTooLargeError } from "../github/api-source.ts";
+import { fixtureSource } from "../../fixture/index.ts";
+import fixture from "../../fixture/review.json" with { type: "json" };
+import { PrTooLargeError } from "../github/index.ts";
 import type { QueryFn } from "./check.ts";
 import { connectMcp } from "./mcp-test-client.ts";
 import { ALLOWED_TOOLS } from "./review-tools.ts";

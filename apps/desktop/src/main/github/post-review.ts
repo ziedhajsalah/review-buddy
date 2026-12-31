@@ -18,11 +18,9 @@ import type {
   PostReviewRequest,
   PostReviewResult,
   PostVerdict,
-} from "../../shared/ipc.ts";
-import { parseLabel } from "../review-cache.ts";
-import { type PrRef, parsePrRef } from "./api-source.ts";
-import { type FetchFn, GITHUB_API, githubHeaders } from "./auth.ts";
-import { failure, messageOf } from "./list-call.ts";
+} from "../../shared/ipc/index.ts";
+import { type FetchFn, failure, GITHUB_API, githubHeaders, messageOf } from "./http.ts";
+import { type PrRef, parseLabel, parsePrRef } from "./pr-ref.ts";
 
 /** GitHub's limit for a review body. */
 export const MAX_REVIEW_BODY = 65_536;

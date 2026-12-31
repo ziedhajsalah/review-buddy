@@ -1,11 +1,11 @@
 import type { ResolvedReview } from "@review-buddy/core/types";
 import { useMemo, useRef, useState } from "react";
-import { readViewedEntries } from "../lib/chapterFileSet.ts";
+import { useReviewApi } from "../api/review-api.tsx";
+import { readViewedEntries } from "../hooks/chapterFileSet.ts";
+import { useShortcuts } from "../hooks/useShortcuts.ts";
 import { chapterPathSet } from "../lib/chapterPathSet.ts";
 import { reviewToMarkdown } from "../lib/reviewMarkdown.ts";
-import { useShortcuts } from "../lib/shortcuts.ts";
 import { cn } from "../lib/utils.ts";
-import { useReviewApi } from "../review-api.tsx";
 import { CopyMarkdownButton, type CopyMarkdownHandle } from "./CopyMarkdownButton.tsx";
 import { DiffStat } from "./DiffStat.tsx";
 import { Markdown } from "./Markdown.tsx";

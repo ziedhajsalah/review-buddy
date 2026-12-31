@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { openGitHubPr } from "./api-source.ts";
-import type { FetchFn } from "./auth.ts";
-import { parsePrArg, runPrCheck } from "./pr-check.ts";
+import type { FetchFn } from "./http.ts";
+import { runPrCheck } from "./pr-check.ts";
+import { parsePrArg } from "./pr-ref.ts";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dir, "fixtures", name), "utf8");
 const API = "https://api.github.com/repos/zbenhajsalah-cc/review-buddy";

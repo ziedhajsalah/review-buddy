@@ -18,8 +18,8 @@ import { tmpdir } from "node:os";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ReviewDataSource } from "@review-buddy/core/source";
 import type { ResolvedReview } from "@review-buddy/core/types";
-import type { ReviewErrorKind } from "../../shared/ipc.ts";
-import { PrTooLargeError } from "../github/api-source.ts";
+import type { ReviewErrorKind } from "../../shared/ipc/index.ts";
+import { PrTooLargeError } from "../github/index.ts";
 import type { QueryFn } from "./check.ts";
 import {
   ALLOWED_TOOLS,

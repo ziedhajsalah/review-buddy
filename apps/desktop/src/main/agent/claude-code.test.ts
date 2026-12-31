@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ClaudeCodeStatus } from "../../shared/ipc.ts";
+import type { ClaudeCodeStatus } from "../../shared/ipc/index.ts";
 import {
   ClaudeCode,
   checkClaudeCode,

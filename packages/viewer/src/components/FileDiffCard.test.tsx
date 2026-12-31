@@ -3,14 +3,12 @@ import { afterEach, expect, mock, test } from "bun:test";
 import type { ResolvedFile } from "@review-buddy/core/types";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { diffsReactStub } from "../../test/diffs-stub.tsx";
 import { renderWithApi } from "../../test/render.tsx";
-import { DEFAULT_SETTINGS } from "../settings.ts";
+import { DEFAULT_SETTINGS } from "../lib/displaySettings.ts";
 import { fakeReviewApi } from "../stories/fixtures.ts";
 
-mock.module("@pierre/diffs/react", () => ({
-  PatchDiff: () => null,
-  FileDiff: () => null,
-}));
+mock.module("@pierre/diffs/react", () => diffsReactStub);
 
 let fetchImpl: (path: string, side: string) => Promise<{ content: string }>;
 const api = fakeReviewApi({

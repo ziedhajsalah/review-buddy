@@ -1,10 +1,10 @@
 import type { ResolvedReview } from "@review-buddy/core/types";
 import { useEffect, useState } from "react";
+import { type ReviewApi, ReviewApiProvider, useReviewApi } from "./api/review-api.tsx";
 import { ChapterReview } from "./components/ChapterReview.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Overview } from "./components/Overview.tsx";
 import { parseReview } from "./lib/reviewSchema.ts";
-import { type ReviewApi, ReviewApiProvider, useReviewApi } from "./review-api.tsx";
 import { ReviewWorkerPoolProvider } from "./workerPool.tsx";
 
 type View = { mode: "overview" } | { mode: "chapter"; position: number };

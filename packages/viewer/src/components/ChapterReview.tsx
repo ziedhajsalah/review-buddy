@@ -1,18 +1,16 @@
 import type { ResolvedChapter, ResolvedReview } from "@review-buddy/core/types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clearReviewFileState, useCollapsedFiles, useViewedFiles } from "../lib/chapterFileSet.ts";
+import { useReviewApi } from "../api/review-api.tsx";
+import { useCollapsedFiles, useViewedFiles } from "../hooks/chapterFileSet.ts";
+import { useChapterShortcuts } from "../hooks/useChapterShortcuts.ts";
+import { useDisplaySettings } from "../hooks/useDisplaySettings.ts";
+import { useFileFocus } from "../hooks/useFileFocus.ts";
+import { useSubmitReview } from "../hooks/useSubmitReview.ts";
 import { chapterToMarkdown } from "../lib/reviewMarkdown.ts";
-import { useChapterShortcuts } from "../lib/useChapterShortcuts.ts";
-import { useFileFocus } from "../lib/useFileFocus.ts";
-import { cn } from "../lib/utils.ts";
-import { type DoneResult, useReviewApi } from "../review-api.tsx";
-import { useDisplaySettings } from "../settings.ts";
+import { ChapterSidebar } from "./ChapterSidebar.tsx";
 import { CopyMarkdownButton, type CopyMarkdownHandle } from "./CopyMarkdownButton.tsx";
-import { DiffStat } from "./DiffStat.tsx";
 import { DisplaySettingsBar } from "./DisplaySettingsBar.tsx";
 import { FileDiffCard } from "./FileDiffCard.tsx";
-import { Markdown } from "./Markdown.tsx";
-import { RiskBadge } from "./RiskBadge.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { Button } from "./ui/button.tsx";
 
@@ -86,12 +84,11 @@ function ChapterReviewBody({
   const api = useReviewApi();
   const [filter, setFilter] = useState("");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  // afterDone "keep": done, but the review stays open (desktop).
-  const [doneHere, setDoneHere] = useState(false);
+  const { submit, submitting, submitted, doneHere, submitError } = useSubmitReview(
+    api,
+    onMarkedDone,
+  );
   const markedDone = parentDone || doneHere;
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [roundtrip, setRoundtrip] = useState(false);
   const [requesting, setRequesting] = useState(false); // textarea open
   const [summary, setSummary] = useState("");
@@ -151,25 +148,6 @@ function ChapterReviewBody({
     isViewed: (path) => viewed.has(path),
     onViewedChange: handleViewedChange,
   });
-
-  const submit = async (result: DoneResult = {}) => {
-    setSubmitting(true);
-    setSubmitError(null);
-    try {
-      await api.done(result);
-      if (api.afterDone === "keep") {
-        setDoneHere(true);
-        onMarkedDone?.();
-      } else {
-        clearReviewFileState(api.reviewKey);
-        setSubmitted(true);
-      }
-    } catch (e) {
-      setSubmitError(String(e));
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const done = () => submit(roundtrip ? { verdict: "approve" } : undefined);
   const requestChanges = () => submit({ verdict: "request_changes", summary });
@@ -272,61 +250,17 @@ function ChapterReviewBody({
 
       {/* Split pane */}
       <div className="flex min-h-0 flex-1">
-        {/* Left context panel */}
-        <aside className="w-80 shrink-0 overflow-y-auto border-r border-border bg-card px-5 py-5">
-          {/* The chapter spine: an oversized serif numeral beside the title,
-              so a chapter reads as a chapter and not as a filter result. The
-              "Chapter N of M" counter stays in the top bar, where it was. */}
-          <div className="flex items-start gap-3">
-            <span aria-hidden className="font-serif text-5xl leading-[0.85] text-muted-foreground">
-              {chapter.index}
-            </span>
-            <h1 className="font-serif text-[1.65rem] font-normal leading-tight tracking-[-0.01em]">
-              {chapter.title}
-            </h1>
-          </div>
-          <div className="mt-3.5 mb-2 flex items-center gap-2">
-            <RiskBadge risk={chapter.risk} />
-            <DiffStat additions={chapter.additions} deletions={chapter.deletions} />
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            <span className="font-semibold text-foreground">Risk: </span>
-            <Markdown value={chapter.risk_reason} variant="inline" className="inline" />
-          </p>
-          <div className="mt-3 text-sm">
-            <Markdown value={chapter.description} />
-          </div>
-
-          <h2 className="mt-6 mb-2 font-mono text-[0.66rem] font-medium uppercase tracking-[0.09em] text-muted-foreground">
-            {chapter.files.length} file{chapter.files.length === 1 ? "" : "s"}
-          </h2>
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter files…"
-            className="mb-2 w-full rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs"
-          />
-          <ul className="space-y-0.5">
-            {files.map((f) => (
-              <li key={f.path}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    focus(f.path);
-                    scrollToFile(f.path);
-                  }}
-                  className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-background"
-                >
-                  <span className={cn("truncate font-mono", viewed.has(f.path) && "opacity-50")}>
-                    {viewed.has(f.path) ? "✓ " : ""}
-                    {f.path.split("/").pop()}
-                  </span>
-                  <DiffStat additions={f.additions} deletions={f.deletions} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
+        <ChapterSidebar
+          chapter={chapter}
+          files={files}
+          viewed={viewed}
+          filter={filter}
+          onFilter={setFilter}
+          onFile={(path) => {
+            focus(path);
+            scrollToFile(path);
+          }}
+        />
 
         {/* Right diff pane */}
         <div className="flex min-w-0 flex-1 flex-col">

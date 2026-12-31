@@ -60,7 +60,8 @@ review-buddy/
 │   ├── src/mcp/server.ts      # MCP server exposing submit_review (+ standalone dispatch)
 │   ├── src/mcp/standalone.ts  # non-Claude harnesses: submit_review does capture+serve itself
 │   ├── src/cli/index.ts       # PreToolUse hook entry (open-review)
-│   ├── src/server/            # session lifecycle, local HTTP server, browser open
+│   ├── src/server/            # session lifecycle, local HTTP server (http → guard, api, static-files), browser open
+│   ├── src/runtime/           # REVIEW_BUDDY_* env config + plugin root (the only reader of the environment)
 │   ├── ui/                    # Vite entry: <ReviewViewer api={httpReviewApi} /> (token auth); COMMITTED build in ui/dist
 │   ├── integrations/          # Cursor / VS Code Copilot / Codex MCP configs + GENERATED review prompts
 │   ├── examples/hooks.json    # example plugin hook config (installed-binary form)
@@ -75,19 +76,23 @@ review-buddy/
 │   ├── src/messages.ts        # agent-facing feedback text (resolution notes, request-changes)
 │   ├── src/meta.ts            # review meta
 │   ├── src/source.ts          # ReviewDataSource: where the diff, PR metadata, and file bytes come from
+│   ├── src/viewer-api.ts      # what the viewer gets from its host: FileContent, DoneResult, ViewerConfig
 │   ├── src/viewer-csp.ts      # VIEWER_CSP: the one CSP for every app that shows the viewer (plugin server, desktop renderer)
 │   ├── src/node/              # Node-only (no Bun APIs): git/gh capture + LocalGitSource; own tsconfig.node.json
 │   ├── schemas/review.schema.json # JSON Schema = submit_review inputSchema
 │   └── prompts/               # review-template.md (ONE template, {{#standalone}}/{{#desktop}} blocks) → `pnpm gen:prompts` → integration prompts + review-desktop.md
 ├── packages/viewer/           # @review-buddy/viewer — the review UI (React 19 + Tailwind v4 + @pierre/diffs), no app shell
 │   ├── src/ReviewViewer.tsx   # <ReviewViewer api /> — validates the review, overview ↔ chapters
-│   ├── src/review-api.tsx     # ReviewApi (reviewKey, getReview, getFileContent, getConfig, done, afterDone) + context; HTTP in the plugin, IPC in desktop
+│   ├── src/api/review-api.tsx # ReviewApi (reviewKey, getReview, getFileContent, getConfig, done, afterDone) + context; HTTP in the plugin, IPC in desktop
+│   ├── src/{lib,hooks,components}/ # layers: lib (pure) ← hooks ← components
 │   ├── src/ui.ts              # `@review-buddy/viewer/ui`: the shadcn primitives (Button, Card, …) for the apps' own screens
 │   ├── src/theme.css          # tokens + base styles; each app's CSS imports it AND adds `@source` for packages/viewer/src
 │   └── src/stories/fixtures.ts # fixtures + fakeReviewApi() for stories and tests
+├── architecture/              # module table (modules.ts) → ESLint rules (rules.ts) + tests that they bite; root eslint.config.ts
 ├── docs/
 │   ├── PRD.md                 # product requirements (source of truth for UX)
 │   ├── ARCHITECTURE.md        # data sources, flow, hook+server, endpoints, phasing
+│   ├── MODULES.md             # who may import whom, how to add a module
 │   ├── HARNESSES.md           # running Review Buddy in Cursor / Copilot / Codex
 │   ├── review-contract.md     # agent contract vs UI/server contract + examples
 │   └── build-plan.md          # shipped/deferred ledger + phased breakdown
@@ -95,6 +100,8 @@ review-buddy/
 ```
 
 **Workspace:** pnpm installs (`pnpm-workspace.yaml`: `packages/*`, `apps/*`, `apps/plugin/ui`); Bun runs the plugin and the tests. **Installed plugins run the committed bundles in `apps/plugin/dist/`** (`server.js`, `hook.js`; core, zod and the MCP SDK inlined) — no `node_modules`, no auto-install, and nothing outside `apps/plugin` (Claude Code copies only the marketplace `source` folder). After changing plugin or core source, run `pnpm build:plugin` and commit `apps/plugin/dist/` (CI's `verify:dist-fresh` fails otherwise; `pnpm smoke:plugin` copies `apps/plugin` alone and runs the bundles with auto-install disabled). The plugin source imports `@review-buddy/core` through a `workspace:*` dev dependency; it is only needed to build and test. The viewer uses **relative imports** (not `@/`), because each app builds its source with the app's own Vite config; it never fetches by itself — data comes from the `ReviewApi` the app passes in. See `docs/DESIGN-desktop-app-shared-code.md` and `docs/backlog-desktop-app.md`.
+
+**Module boundaries are linted.** `architecture/modules.ts` says what each module may import and do (env, network, storage, IPC, …); `pnpm lint` fails on anything else, and `eslint-disable` has no effect. Import another module through its `index.ts`, keep desktop features independent of each other, and widen the table only on purpose. See `docs/MODULES.md`.
 
 ## Phase 1 (shipped)
 

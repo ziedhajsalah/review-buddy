@@ -12,7 +12,7 @@ top bar): main reads each PR from the GitHub API (see "Reading a PR"), Claude
 reviews it with your Claude login (see "Reviewing a PR"), and the viewer
 shows the result. You see each review's progress as it runs, can stop it,
 and can try again after a failure. The "Sample review" tab shows a fixed review
-(`src/main/fixture/review.json`) until you follow a review. The settings view
+(`src/fixture/review.json`) until you follow a review. The settings view
 connects GitHub (see "GitHub login"). Finished reviews are saved, so a PR
 reviewed before opens at once, also after a restart; your viewed files and
 **Done** are kept too (see "Saved reviews"). From **Done**, you can post your
@@ -131,16 +131,26 @@ electron-builder makes the `.icns` and `.ico` from the PNG.
 ## Layout
 
 ```
-src/main/       # Electron main (Node): window, app:// protocol, IPC handlers, review store + saved reviews
-src/main/agent/ # Agent SDK: the installed Claude Code (find + version check), --agent-check, the review tools, runner and job
-src/main/github/ # GitHub login (gh CLI token, pasted token in safeStorage), repo and PR lists, GitHubApiSource, local copies for large PRs
-src/preload/    # exposes window.reviewBuddy = { review, github, claude }; built as CommonJS
-src/renderer/   # App shell (top bar, tabs) + repo and PR lists + <ReviewViewer api={ipcReviewApi(...)} /> + settings (GitHub, Claude Code, saved reviews, local copies)
-src/shared/     # the IPC contract (channel names + types), used by all three
+src/main/index.ts  # Electron main's entry: only starts things
+src/main/app/      # wires everything: window, app:// protocol, services, review jobs, the --*-check flags
+src/main/ipc/      # IPC handlers per area, and the check on which page is calling
+src/main/agent/    # Agent SDK: the installed Claude Code (find + version check), --agent-check, the review tools, runner and job
+src/main/github/   # GitHub login (gh CLI token, pasted token in safeStorage), repo and PR lists, GitHubApiSource, local copies for large PRs
+src/main/reviews/  # review store + saved reviews
+src/main/settings/ # settings on disk
+src/main/security/ # CSP and which URLs may open or call
+src/preload/       # exposes window.reviewBuddy = { review, github, claude }; built as CommonJS
+src/renderer/src/app/        # App shell (top bar, tabs) + <ReviewViewer api={ipcReviewApi(...)} />
+src/renderer/src/features/*  # repos, pulls, review-run, post-review, settings: one folder each, none imports another
+src/renderer/src/lib/        # what the features share
+src/shared/ipc/    # the IPC contract (channel names + types, one bridge per area), used by all three
+src/fixture/       # the sample review shown at start and used by tests
 scripts/        # smoke-desktop.ts (no Claude), review-e2e.ts (the real agent)
 electron-builder.yml  # packaging: installers per OS, without the SDK's Claude Code binary
 build/          # icon.svg → icon.png (the app icon)
 ```
+
+Which folder may import which is linted: see [`docs/MODULES.md`](../../docs/MODULES.md).
 
 ## Security
 
@@ -224,7 +234,7 @@ written.
 
 ## Repositories
 
-The start screen (`src/renderer/src/RepoList.tsx`, data from
+The start screen (`src/renderer/src/features/repos/RepoList.tsx`, data from
 `src/main/github/repos.ts`):
 
 - **The list** is `GET /user/repos?sort=pushed`, 100 per page, newest push
@@ -260,7 +270,7 @@ token.
 
 ## Pull requests
 
-A repo's open PRs (`src/renderer/src/PullList.tsx`, data from
+A repo's open PRs (`src/renderer/src/features/pulls/PullList.tsx`, data from
 `src/main/github/pulls.ts`), most recently updated first:
 
 - **The list** is `GET /repos/{o}/{r}/pulls?state=open&sort=updated`, 30 per
@@ -295,7 +305,7 @@ shows **Reviewed** and that **Open review** opens it.
 
 ## Saved reviews
 
-Every finished review is saved (`src/main/review-cache.ts`), so opening a PR
+Every finished review is saved (`src/main/reviews/review-cache.ts`), so opening a PR
 again costs no agent run, also after a restart:
 
 ```

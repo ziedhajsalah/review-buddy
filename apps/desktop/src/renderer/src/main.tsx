@@ -1,7 +1,7 @@
+import "./index.css";
 import { ReviewWorkerPoolProvider } from "@review-buddy/viewer";
 import { createRoot } from "react-dom/client";
-import "./index.css";
-import { App } from "./App.tsx";
+import { App } from "./app/App.tsx";
 
 /**
  * No <StrictMode>, and the worker pool provider above <App>. Both are about

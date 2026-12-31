@@ -6,9 +6,9 @@
  *
  * No Electron imports: tested with bun (through repos.test.ts and pulls.test.ts).
  */
-import type { GitHubListError } from "../../shared/ipc.ts";
-import { errorMessage } from "./api-source.ts";
-import { type FetchFn, githubHeaders } from "./auth.ts";
+
+import type { GitHubListError } from "../../shared/ipc/index.ts";
+import { type FetchFn, failure, githubHeaders, messageOf } from "./http.ts";
 
 export interface ListCallDeps {
   fetch: FetchFn;
@@ -80,24 +80,4 @@ export async function getListPage(
     return { ok: false, reason: "failed", error: `GitHub sent no list of ${what}.` };
   }
   return { ok: true, token, items: body, hasMore: hasNextPage(res.headers.get("link")) };
-}
-
-/** Why a GitHub answer failed, in words for the user (rate limit first). */
-export async function failure(
-  res: Response,
-  what: string,
-  now: () => number = Date.now,
-): Promise<string> {
-  const remaining = res.headers.get("x-ratelimit-remaining");
-  if ((res.status === 403 || res.status === 429) && remaining === "0") {
-    const reset = Number(res.headers.get("x-ratelimit-reset")) * 1000;
-    const minutes = Number.isFinite(reset) ? Math.max(1, Math.ceil((reset - now()) / 60_000)) : 0;
-    return `GitHub's API rate limit is used up.${minutes ? ` Try again in ${minutes} minute(s).` : ""}`;
-  }
-  const message = await errorMessage(res);
-  return `GitHub answered ${res.status} for ${what}${message ? ` (${message})` : ""}.`;
-}
-
-export function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }
