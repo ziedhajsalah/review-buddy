@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import fixture from "../fixture/review.json" with { type: "json" };
 import { connectMcp } from "./mcp-test-client.ts";
-import { reviewServer } from "./providers/claude.ts";
 import {
+  ALLOWED_TOOLS,
   createReviewTools,
   desktopReviewSchema,
   MAX_LINE_CHARS,
@@ -25,7 +25,7 @@ async function connect(overrides: Partial<ReviewToolsInput> = {}) {
     onProgress: ({ phase, step }) => steps.push(`${phase}: ${step}`),
     ...overrides,
   });
-  const client = await connectMcp(await reviewServer(tools.definitions));
+  const client = await connectMcp(tools.server);
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const res = await client.callTool(name, args);
     return { text: res.content.map((c) => c.text).join(""), isError: res.isError === true };
@@ -47,10 +47,15 @@ function normalize(value: unknown): unknown {
 }
 
 describe("the tool list", () => {
-  test("exactly the three tools", async () => {
+  test("exactly the three tools, all allowed by name", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(["get_pr_diff", "read_file", "submit_review"]);
+    expect(ALLOWED_TOOLS).toEqual([
+      "mcp__review-buddy__get_pr_diff",
+      "mcp__review-buddy__read_file",
+      "mcp__review-buddy__submit_review",
+    ]);
   });
 
   test("submit_review's input schema is the shared JSON schema, minus cwd and source", async () => {
@@ -63,56 +68,6 @@ describe("the tool list", () => {
     expect(normalize(schema.properties)).toEqual(normalize(shared.properties));
     expect(schema.required).toEqual(shared.required);
   });
-});
-
-test("raw transports cannot bypass argument validation or consume a submission", async () => {
-  const steps: string[] = [];
-  const tools = createReviewTools({
-    label: "octocat/hello-world#42",
-    pr: fixture.pr,
-    diff: fixture.diff,
-    fileContent: async () => {
-      throw new Error("unexpected file read");
-    },
-    generatedBy: () => "test",
-    onProgress: (p) => steps.push(p.step),
-  });
-  const execute = (name: string, args: unknown) =>
-    tools.definitions.find((t) => t.name === name)!.execute(args);
-  for (const args of [
-    null,
-    [],
-    "1",
-    { part: 0 },
-    { part: -1 },
-    { part: 1.5 },
-    { part: "1" },
-    { part: NaN },
-  ]) {
-    expect((await execute("get_pr_diff", args)).isError).toBe(true);
-  }
-  for (const args of [
-    null,
-    {},
-    { path: 1 },
-    { path: "src/retry.ts", side: "other" },
-    ...[0, -1, 1.1, "1", null].map((start_line) => ({ path: "src/retry.ts", start_line })),
-  ]) {
-    expect((await execute("read_file", args)).isError).toBe(true);
-  }
-  for (const args of [
-    null,
-    {},
-    { ...fixture.agent, cwd: "/tmp" },
-    { ...fixture.agent, chapters: [] },
-    { ...fixture.agent, prologue: { ...fixture.agent.prologue, key_changes: [] } },
-  ]) {
-    expect((await execute("submit_review", args)).isError).toBe(true);
-  }
-  expect(steps).toEqual([]);
-  expect(tools.latest()).toBeUndefined();
-  expect((await execute("submit_review", fixture.agent)).isError).toBeUndefined();
-  expect(tools.latest()?.number).toBe(1);
 });
 
 describe("get_pr_diff", () => {

@@ -1,16 +1,16 @@
 /**
  * End to end with the real agent (US-12, US-14): in the built app, pick the
  * repo zbenhajsalah-cc/review-buddy, then review its PR #28 from the PR list
- * with your selected provider login. The viewer must show the Prologue and Chapters and
+ * with your Claude login. The viewer must show the Prologue and Chapters and
  * expand a full file, and the PR list must then show the PR as reviewed.
  *
  * GitHub is faked inside main (net.fetch is replaced), so no GitHub login or
  * network is needed for it: the PR, merge base and diff come from the
  * recorded fixtures (src/main/github/fixtures), the file bytes from this
- * repo's own git history. The agent is real: this costs one review's tokens and
+ * repo's own git history. Claude is real: this costs one review's tokens and
  * takes a few minutes. Not part of CI.
  *
- *   pnpm --filter desktop build && node scripts/review-e2e.ts [--provider=<id>] [--screenshots <dir>]
+ *   pnpm --filter desktop build && node scripts/review-e2e.ts [--screenshots <dir>]
  *                                   (on Linux without a display: xvfb-run -a)
  *   node scripts/review-e2e.ts --executable release/linux-unpacked/review-buddy
  *                                   (the same run in a packaged app)
@@ -38,9 +38,6 @@ const arg = (name: string) => {
   return at >= 0 ? process.argv[at + 1] : undefined;
 };
 // A packaged app is its own executable; in the repo, the electron binary runs appDir.
-const providerId = process.argv
-  .find((arg) => arg.startsWith("--provider="))
-  ?.slice("--provider=".length);
 const packaged = arg("--executable");
 const shots = arg("--screenshots");
 const tooLarge = process.argv.includes("--too-large");
@@ -117,7 +114,7 @@ for (const file of parseDiff(diff)) {
 
 const userDataDir = mkdtempSync(join(tmpdir(), "rb-desktop-e2e-"));
 /** Launches the app on `userDataDir`, with the fake GitHub and its login. */
-async function launch(firstRun = false) {
+async function launch() {
   const app: ElectronApplication = await _electron.launch({
     executablePath: packaged ?? electronPath,
     args: [
@@ -150,17 +147,6 @@ async function launch(firstRun = false) {
         : Response.json({ message: "Not Found" }, { status: 404 });
     };
   }, routes);
-  if (firstRun) {
-    const agents = await page.evaluate(() => window.reviewBuddy.agent.status());
-    const selected = agents.providers.find((p) => p.id === (providerId ?? agents.activeProvider));
-    if (selected?.state !== "ok") {
-      await app.close();
-      throw new Error(
-        selected?.message ?? `Unavailable provider: ${providerId ?? agents.activeProvider}`,
-      );
-    }
-    await page.evaluate((id) => window.reviewBuddy.agent.select(id), selected.id);
-  }
   const signedIn = await page.evaluate(() => window.reviewBuddy.github.signInWithToken("ghp_e2e"));
   check(signedIn.signedIn, "signed in to the fake GitHub");
   // The page learns about the login on load.
@@ -168,7 +154,7 @@ async function launch(firstRun = false) {
   return { app, page, mainLog, errors };
 }
 
-let { app, page, mainLog, errors } = await launch(true);
+let { app, page, mainLog, errors } = await launch();
 try {
   await page.getByRole("button", { name: /^zbenhajsalah-cc\/review-buddy/ }).click();
   await page.getByRole("button", { name: "Review #28", exact: true }).click();
@@ -205,25 +191,19 @@ try {
       `the local copy is listed (${copies.map((c) => `${c.repo} ${c.bytes} B`).join()})`,
     );
   }
-  const agent = await page.evaluate(() => window.reviewBuddy.agent.status());
-  const provider = agent.providers.find((p) => p.id === status.providerId)!;
+  const claude = await page.evaluate(() => window.reviewBuddy.claude.status());
   check(
-    status.providerId === (providerId ?? agent.activeProvider) &&
-      provider.state === "ok" &&
-      !provider.path!.includes("app.asar") &&
-      !provider.path!.includes(appDir),
-    `the review ran the installed ${provider.name} (${provider.version} at ${provider.path})`,
+    claude.state === "ok" && !claude.path!.includes("app.asar") && !claude.path!.includes(appDir),
+    `the review ran the installed Claude Code (${claude.version} at ${claude.path})`,
   );
   check(
     status.reviewKey === `${PR}@${HEAD.slice(0, 12)}`,
     `the review key names the PR head (${status.reviewKey})`,
   );
-  if (provider.id === "claude") {
-    check(
-      status.steps.some((step) => step.startsWith("Writing chapter 1: ")),
-      "the review was seen while Claude wrote it (streamed chapter titles)",
-    );
-  }
+  check(
+    status.steps.some((step) => step.startsWith("Writing chapter 1: ")),
+    "the review was seen while Claude wrote it (streamed chapter titles)",
+  );
   console.log(`  resolution notes: ${status.notes?.length ?? 0}`);
   for (const note of status.notes ?? []) console.log(`    - ${note}`);
 

@@ -19,7 +19,7 @@
 // (page.evaluate callbacks run in the renderer: DOM types and window.reviewBuddy.)
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -159,20 +159,6 @@ try {
     "a too-old Claude Code: a banner says why, and Review is off",
   );
   await banner.getByRole("button", { name: "Claude Code settings" }).click();
-  const agent = await page.evaluate(() => window.reviewBuddy.agent.status());
-  check(
-    agent.activeProvider === "claude" &&
-      agent.providers.some((p) => p.id === "claude" && p.path === fakeClaude) &&
-      (await page.getByRole("combobox", { name: "Provider" }).inputValue()) === "claude",
-    "Agent settings select the default provider and read the legacy binary path",
-  );
-  const rejected = await page.evaluate(() =>
-    window.reviewBuddy.agent.select("../invalid" as never).then(
-      () => false,
-      () => true,
-    ),
-  );
-  check(rejected, "main rejects an unknown provider ID");
   const claudeStatus = page.getByRole("status", { name: "Claude Code status" });
   await claudeStatus.getByText("Claude Code 2.1.0 is too old", { exact: true }).waitFor();
   check(
@@ -238,11 +224,7 @@ try {
   // GitHub settings (US-10). The result depends on the machine: signed in
   // through a logged-in gh, or not connected.
   const userData = await app.evaluate(({ app }) => app.getPath("userData"));
-  // Electron resolves the /var → /private/var symlink on macOS.
-  check(
-    realpathSync(userData) === realpathSync(userDataDir),
-    "the app uses the smoke test's own profile",
-  );
+  check(userData === userDataDir, "the app uses the smoke test's own profile");
   await page.getByRole("button", { name: /^(GitHub: @|Connect GitHub)/ }).click();
   await page.getByText("Settings").first().waitFor();
   await page.getByText(/^(Signed in as|Not connected)/).waitFor();
@@ -807,8 +789,8 @@ try {
   check(inPage.noNode, "no Node globals in the renderer");
   check(
     inPage.bridge.join() ===
-      "agent.check,agent.choose,agent.search,agent.select,agent.status,github.markRepoUsed,github.pulls,github.repos,github.signInWithToken,github.signOut,github.status,github.useGh,review.clones,review.deleteAllClones,review.deleteAllSaved,review.deleteClone,review.deleteSaved,review.done,review.getConfig,review.getFileContent,review.getReview,review.jobs,review.onJobs,review.post,review.posted,review.saved,review.start,review.stop",
-    `preload exposes only the review, GitHub and agent calls (${inPage.bridge.join()})`,
+      "claude.check,claude.choose,claude.search,claude.status,github.markRepoUsed,github.pulls,github.repos,github.signInWithToken,github.signOut,github.status,github.useGh,review.clones,review.deleteAllClones,review.deleteAllSaved,review.deleteClone,review.deleteSaved,review.done,review.getConfig,review.getFileContent,review.getReview,review.jobs,review.onJobs,review.post,review.posted,review.saved,review.start,review.stop",
+    `preload exposes only the review, GitHub and Claude Code calls (${inPage.bridge.join()})`,
   );
   check(inPage.inlineBlocked, "CSP blocks inline scripts");
   check(inPage.remoteFetch === "blocked", "CSP blocks fetching remote hosts");

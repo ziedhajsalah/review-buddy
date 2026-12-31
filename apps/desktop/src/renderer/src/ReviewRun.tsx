@@ -10,7 +10,7 @@ export function ipcErrorMessage(e: unknown): string {
 
 /**
  * The top bar's "review this PR" box: any PR, by reference or URL. `blocked`
- * says why no review can run (no usable provider).
+ * says why no review can run (no usable Claude Code, US-21).
  */
 export function PrForm({
   onStart,
@@ -51,11 +51,11 @@ export function PrForm({
 }
 
 /** The phases of a review, in order, as the progress view lists them. */
-export const PHASES: { phase: ReviewPhase; label: (name: string) => string; short: string }[] = [
-  { phase: "github", label: () => "Load the PR from GitHub", short: "loading" },
-  { phase: "reading", label: (name) => `${name} reads the diff and the files`, short: "reading" },
-  { phase: "writing", label: (name) => `${name} writes the chapters`, short: "writing" },
-  { phase: "checking", label: () => "Check the chapters against the diff", short: "checking" },
+export const PHASES: { phase: ReviewPhase; label: string; short: string }[] = [
+  { phase: "github", label: "Load the PR from GitHub", short: "loading" },
+  { phase: "reading", label: "Claude reads the diff and the files", short: "reading" },
+  { phase: "writing", label: "Claude writes the chapters", short: "writing" },
+  { phase: "checking", label: "Check the chapters against the diff", short: "checking" },
 ];
 
 /** "0:07", "12:45", "1:02:03". */
@@ -68,18 +68,18 @@ export function elapsed(ms: number): string {
 }
 
 /** The title of a failed review, by what failed. */
-export function failureTitle(kind: ReviewErrorKind | undefined, pr: string, name: string): string {
+export function failureTitle(kind: ReviewErrorKind | undefined, pr: string): string {
   switch (kind) {
     case "github":
       return `Could not read ${pr} from GitHub`;
     case "too-large":
       return `${pr} is too large for the GitHub API, and the local copy failed`;
-    case "provider":
-      return `${name} could not review ${pr}`;
+    case "claude":
+      return `Claude could not review ${pr}`;
     case "stopped":
       return `The review of ${pr} was stopped`;
     default:
-      return `${name} did not finish the review of ${pr}`;
+      return `Claude did not finish the review of ${pr}`;
   }
 }
 
@@ -124,7 +124,7 @@ export function RunPanel({
   onStop: () => void;
   onRetry: () => void;
   onDismiss: () => void;
-  /** Why Try again cannot run (no usable provider). */
+  /** Why Try again cannot run (no usable Claude Code, US-21). */
   retryBlocked?: string;
 }) {
   const { state } = status;
@@ -142,7 +142,7 @@ export function RunPanel({
                 ? `Reviewing ${status.pr}…`
                 : state === "queued"
                   ? `${status.pr} is waiting`
-                  : failureTitle(status.errorKind, status.pr, status.providerName)}
+                  : failureTitle(status.errorKind, status.pr)}
             </span>
             {time ? (
               <span className="shrink-0 font-mono text-xs font-normal tabular-nums text-muted-foreground">
@@ -156,7 +156,7 @@ export function RunPanel({
             <Phases status={status} />
           ) : state === "queued" ? (
             <p className="text-muted-foreground">
-              Queued for {status.providerName}.{" "}
+              A few reviews run at a time.{" "}
               {ahead === 1 ? "1 review waits" : `${ahead} reviews wait`} before this one.
             </p>
           ) : (
@@ -246,7 +246,7 @@ function Phases({ status }: { status: ReviewJobStatus }) {
             <span aria-hidden className="inline-block w-5">
               {i < current ? "✓" : i === current ? "●" : "○"}
             </span>
-            {label(status.providerName)}
+            {label}
             {i === current && last ? (
               <div className="pl-5 font-mono text-xs font-normal text-muted-foreground">
                 {last}…
