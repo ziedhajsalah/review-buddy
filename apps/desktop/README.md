@@ -71,10 +71,10 @@ pnpm --filter desktop dist      # or, from the root: pnpm dist:desktop
 
 **Before the first review**, on that computer:
 
-- **Claude Code:** install it and log in once (`claude /login` in a
-  terminal). The app runs your installed Claude Code (US-21), with that
-  login; it must be at least the version of the app's Agent SDK (see
-  "Claude Code" below). Check it with `--agent-check` (below).
+- **Claude Code / Antigravity:** install your chosen CLI and log in once
+  (`claude /login` for Claude Code, or `agy login` for Antigravity). The app
+  runs your installed CLI with that login — neither binary is shipped in the
+  installers. Check it with `--agent-check [--provider=<id>]` (below).
 - **GitHub:** nothing if `gh auth login` was done; otherwise paste a token in
   the app's settings (see "GitHub login").
 
@@ -617,8 +617,8 @@ notes. Use `--screenshots <dir>` to keep two screenshots.
 ## Review providers
 
 **Settings → Review agent** selects the CLI for new jobs. Claude Code is
-the default and the only provider registered in this build. The selection
-is saved as `activeProvider` in `settings.json`. Main records the provider ID
+the default; **Antigravity** (`agy acp`) is also registered in this build.
+The selection is saved as `activeProvider` in `settings.json`. Main records the provider ID
 and display name when a job enters the queue. Changing the selection affects
 future jobs, including **Run again**. A missing provider fails with a
 `provider` error. The app never sends the PR to a different provider.
@@ -790,6 +790,49 @@ simulated with a fake API that answers 401; it gives the error above.
 Anthropic API key once, keep it with Electron `safeStorage` (encrypted by the
 OS keychain), and pass it to the SDK as `env.ANTHROPIC_API_KEY`. It is not
 built, because the login works.
+
+## Antigravity (`agy acp`)
+
+The desktop app also registers **Antigravity** (`src/main/agent/providers/antigravity.ts`),
+using your locally installed `agy` CLI and existing Google / Workspace /
+Enterprise login (`agy login`). Antigravity always uses the CLI's own model
+defaults (the model and thinking effort pickers apply only to providers that
+expose a model catalog, such as Claude Code):
+
+- **Finding it.** Absolute `PATH` entries first, then `~/.local/bin`,
+  `/opt/homebrew/bin`, `/usr/local/bin` (Windows: `agy.exe` in `PATH` and
+  `%USERPROFILE%\.local\bin`), or choose the executable in Settings →
+  **Review agent** → **Choose…** (`providers.antigravity.path` in
+  `settings.json`; `.exe` filter on Windows, no shell).
+- **Version.** `agy --version` and the ACP `initialize` `agentInfo.version`
+  must be at least `1.6.7` (minimum verified version with ACP HTTP MCP,
+  `_meta.antigravity.systemPrompt`, and `--include-default-customizations`).
+  Run `agy update` if older.
+- **Transport & loopback MCP server.** Spawns
+  `agy acp --stdio --include-default-customizations=false --sandbox` in a
+  fresh empty temporary directory (`src/main/agent/acp-client.ts`) and serves
+  only the three shared review tools (`get_pr_diff`, `read_file`,
+  `submit_review`) over a per-run Streamable HTTP MCP server
+  (`src/main/agent/mcp-http-server.ts`, bundled via `@modelcontextprotocol/sdk`
+  as a `devDependency` with no extra binaries shipped). The endpoint binds
+  strictly to `127.0.0.1:0`, validates the loopback `Host` header, rejects
+  every `Origin` header, requires a per-run 256-bit random bearer token,
+  bounds request body size, locks `tools/call` until isolation is confirmed,
+  and always closes in `finally`.
+- **Fail-closed 3-tool isolation gate.** ACP `session/request_permission`
+  only gates tools that ask for permission, so `AntigravityProvider` rejects
+  every non-`review-buddy` tool (including built-in `read_file`) AND requires
+  explicit ACP confirmation before sending any PR data (`session/prompt`)
+  that built-in tools cannot run silently. Verified against `agy 1.6.7`:
+  `agy acp` defaults to `auto` mode, inherits `~/.gemini/antigravity-cli/settings.json`
+  rules and global `mcp_config.json`, and does not yet expose an enforceable
+  mode or capability disabling built-in tools — so review runs fail closed
+  with a `provider` error before sending PR data rather than running with
+  unrestricted built-in tools.
+- **Check it:** `pnpm --filter @review-buddy/desktop agent-check -- --provider=antigravity`
+  (or pass `--agent-check --provider=antigravity` to a packaged app) verifies
+  binary launch, login, and a 1-turn `pong` check with all tool requests
+  rejected.
 
 ## pnpm and Electron
 
