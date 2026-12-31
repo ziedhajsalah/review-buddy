@@ -1,4 +1,4 @@
-import type { DoneResult } from "@review-buddy/core/viewer-api";
+import type { DoneResult } from "@review-buddy/core/types";
 
 // A verdict summary is short prose; anything larger is malformed (same limit
 // as the plugin's /api/done).

@@ -18,11 +18,17 @@ const ReviewFocusSchema = z.object({
   file: z.string(),
 });
 
+const OpenQuestionSchema = z.object({
+  question: z.string(),
+  context: z.string().optional(),
+});
+
 const PrologueSchema = z.object({
   why: z.string(),
   what: z.string(),
   key_changes: z.array(KeyChangeSchema),
   review_focus: ReviewFocusSchema,
+  open_questions: z.array(OpenQuestionSchema).optional(),
 });
 
 const ReviewMetaSchema = z.object({
@@ -30,6 +36,12 @@ const ReviewMetaSchema = z.object({
   generatedBy: z.string(),
   generatedAt: z.string(),
   promptVersion: z.string(),
+});
+
+const CiCheckSchema = z.object({
+  name: z.string(),
+  status: z.enum(["passed", "failed", "pending", "skipped"]),
+  url: z.string().optional(),
 });
 
 const PrMetadataSchema = z.object({
@@ -41,6 +53,22 @@ const PrMetadataSchema = z.object({
   head: z.string(),
   url: z.string().optional(),
   ciStatus: z.string().optional(),
+  checks: z.array(CiCheckSchema).optional(),
+  checksIncomplete: z.boolean().optional(),
+  headRefOid: z.string().optional(),
+});
+
+const VerificationSchema = z.object({
+  checks: z
+    .array(
+      z.object({
+        command: z.string(),
+        status: z.enum(["passed", "failed", "not_run"]),
+        summary: z.string().optional(),
+      }),
+    )
+    .optional(),
+  not_covered: z.string().optional(),
 });
 
 const ResolvedHunkSchema = z.object({
@@ -81,12 +109,65 @@ const ReviewStatsSchema = z.object({
   filesChanged: z.number(),
 });
 
+const ResolvedFindingSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+  line: z.number(),
+  start_line: z.number().optional(),
+  side: z.enum(["old", "new"]),
+  severity: z.enum(["important", "nit", "pre_existing"]),
+  title: z.string(),
+  body: z.string().optional(),
+  source: z.string().optional(),
+  chapterIndex: z.number().optional(),
+  outsideDiff: z.boolean().optional(),
+});
+
+const MoveEndSchema = z.object({
+  path: z.string(),
+  start: z.number(),
+  lines: z.number(),
+  chapterIndex: z.number(),
+});
+
+const ResolvedMoveSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["moved", "copied"]),
+  from: MoveEndSchema,
+  to: MoveEndSchema,
+  whitespaceChanged: z.boolean().optional(),
+});
+
+const ReviewCommentSchema = z.object({
+  chapterIndex: z.number(),
+  path: z.string(),
+  side: z.enum(["old", "new"]),
+  line: z.number(),
+  startSide: z.enum(["old", "new"]).optional(),
+  startLine: z.number().optional(),
+  body: z.string(),
+});
+
+const RoundInfoSchema = z.object({
+  number: z.number(),
+  changedPaths: z.array(z.string()),
+  viewedPaths: z.array(z.string()),
+  previousComments: z.array(
+    ReviewCommentSchema.extend({ status: z.enum(["lines_changed", "lines_unchanged"]) }),
+  ),
+  hiddenFindings: z.number().optional(),
+});
+
 export const ReviewSchema = z.object({
   meta: ReviewMetaSchema,
   pr: PrMetadataSchema,
   prologue: PrologueSchema,
   stats: ReviewStatsSchema,
   chapters: z.array(ResolvedChapterSchema),
+  verification: VerificationSchema.optional(),
+  findings: z.array(ResolvedFindingSchema).optional(),
+  moves: z.array(ResolvedMoveSchema).optional(),
+  round: RoundInfoSchema.optional(),
   warnings: z.array(z.string()),
 });
 

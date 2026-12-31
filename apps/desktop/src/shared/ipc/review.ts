@@ -1,11 +1,6 @@
 /** The review calls: what the viewer needs, and all of `window.reviewBuddy.review`. */
-import type { ResolvedReview } from "@review-buddy/core/types";
-import type {
-  DoneResult,
-  FileContent,
-  FileSide,
-  ViewerConfig,
-} from "@review-buddy/core/viewer-api";
+import type { DoneResult, ResolvedReview } from "@review-buddy/core/types";
+import type { FileContent, FileSide, ViewerConfig } from "@review-buddy/core/viewer-api";
 import type { ReviewJobsBridge } from "./jobs.ts";
 import type { PostingBridge } from "./posting.ts";
 import type { ClonesBridge, SavedReviewsBridge } from "./storage.ts";

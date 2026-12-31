@@ -2,6 +2,8 @@
 import { join } from "node:path";
 import { app, BrowserWindow, shell } from "electron";
 import { isExternalWebUrl } from "../security/index.ts";
+import { appIcon } from "./identity.ts";
+import { pageUrlForJob } from "./job-notice.ts";
 import { isTrustedPage, rendererUrl } from "./renderer-page.ts";
 
 function openExternal(url: string): void {
@@ -25,12 +27,17 @@ export function hardenNavigation(): void {
   });
 }
 
-export function createWindow(): BrowserWindow {
+/** `openJob`: the page follows that job (see pageUrlForJob), not the newest. */
+export function createWindow(openJob?: number): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
     show: false,
     title: "Review Buddy",
+    // macOS takes the window icon from the bundle; Windows and Linux take it
+    // from the window itself (`dev` would otherwise fall back to the icon in
+    // Electron's own electron.exe).
+    ...(process.platform === "darwin" ? {} : { icon: appIcon }),
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/index.cjs"),
       contextIsolation: true,
@@ -39,6 +46,6 @@ export function createWindow(): BrowserWindow {
     },
   });
   win.once("ready-to-show", () => win.show());
-  void win.loadURL(rendererUrl);
+  void win.loadURL(openJob === undefined ? rendererUrl : pageUrlForJob(rendererUrl, openJob));
   return win;
 }

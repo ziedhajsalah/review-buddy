@@ -1,4 +1,9 @@
-import type { PostVerdict, PullSummary, ReviewJobStatus } from "../../../../shared/ipc/index.ts";
+import type {
+  PostVerdict,
+  PullSummary,
+  ReviewEffort,
+  ReviewJobStatus,
+} from "../../../../shared/ipc/index.ts";
 
 /** What the app has for one PR: a job in progress, a review, a failure. */
 export interface PullRowState {
@@ -15,6 +20,9 @@ export interface PullRowState {
     doneAt?: string;
     /** The verdict last posted to GitHub (US-20). */
     posted?: PostVerdict;
+    /** What it was made with (US-22): the model, and the effort it ran at. */
+    model?: string;
+    effort?: ReviewEffort;
   };
   /** The newest job failed (not stopped), and none is in progress. */
   failed?: string;
@@ -29,13 +37,19 @@ export function pullState(repo: string, pull: PullSummary, jobs: ReviewJobStatus
   if (active) state.job = active;
   // Jobs are oldest first, and a finished job is newer than the list's answer.
   const done = mine.filter((j) => j.state === "done" && j.reviewKey && j.headSha).at(-1);
-  const review = done ? { reviewKey: done.reviewKey!, headSha: done.headSha! } : pull.review;
+  // A review this run made knows what it ran on from its own job; the list's
+  // answer is about the review main had when the page was read.
+  const review = done
+    ? { reviewKey: done.reviewKey!, headSha: done.headSha!, model: done.model, effort: done.effort }
+    : pull.review;
   if (review) {
     state.review = {
       reviewKey: review.reviewKey,
       pr: label,
       current: review.headSha === pull.headSha,
     };
+    if (review.model) state.review.model = review.model;
+    if (review.effort) state.review.effort = review.effort;
     // Done and posted are known from the list (main), for that same review.
     if (pull.review?.reviewKey === review.reviewKey) {
       if (pull.review.doneAt) state.review.doneAt = pull.review.doneAt;
@@ -47,6 +61,28 @@ export function pullState(repo: string, pull: PullSummary, jobs: ReviewJobStatus
     state.failed = last.error ?? "The review failed.";
   }
   return state;
+}
+
+/** How the PR relates to the signed-in user: theirs, waiting on their review. */
+export interface PullOwnership {
+  /** The signed-in user opened it. */
+  mine: boolean;
+  /** GitHub has a pending review request for the signed-in user. */
+  reviewRequested: boolean;
+}
+
+/**
+ * Whether a PR is the signed-in user's own and whether it waits on their
+ * review (US-14). Logins are compared case-insensitively, as GitHub does.
+ * With no login known (signed out), a PR is neither.
+ */
+export function pullOwnership(pull: PullSummary, viewer: string | undefined): PullOwnership {
+  const me = viewer?.toLowerCase();
+  if (!me) return { mine: false, reviewRequested: false };
+  return {
+    mine: pull.author.toLowerCase() === me,
+    reviewRequested: pull.requestedReviewers.some((login) => login.toLowerCase() === me),
+  };
 }
 
 /** "+120 −30 · 5 files". */

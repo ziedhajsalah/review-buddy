@@ -3,13 +3,8 @@
  * passes a `ReviewApi` to `<ReviewViewer api />` — the plugin over its
  * loopback HTTP server, the desktop app over Electron IPC.
  */
-import type { ResolvedReview } from "@review-buddy/core/types";
-import type {
-  DoneResult,
-  FileContent,
-  FileSide,
-  ViewerConfig,
-} from "@review-buddy/core/viewer-api";
+import type { DoneResult, ResolvedReview } from "@review-buddy/core/types";
+import type { FileContent, FileSide, ViewerConfig } from "@review-buddy/core/viewer-api";
 import { createContext, type ReactNode, useContext } from "react";
 
 export type { DoneResult, FileContent };
@@ -24,8 +19,9 @@ export interface ReviewApi {
   getReview(): Promise<ResolvedReview>;
   /** Full file bytes for expansion (source C). content === "" means unavailable. */
   getFileContent(path: string, side: FileSide): Promise<FileContent>;
+  /** `roundtrip`: show "Request changes", and send the verdict and line comments with `done`. */
   getConfig(): Promise<ViewerConfig>;
-  /** The reviewer is finished (Done, or a verdict when round-trip is on). */
+  /** The reviewer is finished (Done, or a verdict and comments when round-trip is on). */
   done(result: DoneResult): Promise<void>;
   /**
    * What the viewer does after `done`. "close" (the default, the plugin): the

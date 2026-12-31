@@ -1,9 +1,12 @@
 import desktopPrompt from "@review-buddy/core/prompts/review-desktop.md?raw";
 import { app } from "electron";
 import { IPC } from "../../shared/ipc/index.ts";
+import { clampChoice } from "../../shared/models/index.ts";
 import { type ClaudeCode, ReviewJobs } from "../agent/index.ts";
 import { type GitHubAuth, type GitHubRepos, openGitHubPr, type PrClones } from "../github/index.ts";
 import type { ReviewStore } from "../reviews/index.ts";
+import type { ReviewModels } from "./models.ts";
+import { notifyJobEnded } from "./notifications.ts";
 import { sendToRenderer } from "./renderer-page.ts";
 import { netFetch } from "./services.ts";
 
@@ -31,6 +34,7 @@ export function createReviewJobs(
   repos: GitHubRepos,
   claudeCode: ClaudeCode,
   clones: PrClones,
+  models: ReviewModels,
 ): ReviewJobs {
   const jobs: ReviewJobs = new ReviewJobs({
     store,
@@ -49,7 +53,7 @@ export function createReviewJobs(
       });
       return source;
     },
-    run: async (source, label, onProgress, signal) => {
+    run: async (source, label, onProgress, signal, choice) => {
       // Checked again before each run: it may have been updated or removed
       // (throws a "claude" error that says what to do).
       const claude = await claudeCode.ready();
@@ -57,6 +61,11 @@ export function createReviewJobs(
         import("@anthropic-ai/claude-agent-sdk"),
         import("../agent/runner.ts"),
       ]);
+      // What this run asked for wins over the app's default (US-22).
+      const effective = clampChoice(models.catalog.known(), {
+        ...(await models.default.get()),
+        ...choice,
+      });
       const result = await runReview(query, {
         label,
         source,
@@ -65,6 +74,7 @@ export function createReviewJobs(
         clientApp: `review-buddy-desktop/${app.getVersion()}`,
         onProgress,
         signal,
+        choice: effective,
       });
       if (!result.ok && result.error && result.errorKind !== "stopped") {
         result.error += `\n(Claude Code ${claude.version}, ${claude.path})`;
@@ -72,6 +82,7 @@ export function createReviewJobs(
       return result;
     },
     log: (line) => console.log(`[review-buddy] review-run ${line}`),
+    onEnded: notifyJobEnded,
     // Progress events (US-15): the whole list, to our own page only, at most
     // every 100 ms (a streamed review makes many small steps).
     onChange: atMostEvery(100, () => {

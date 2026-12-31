@@ -26,7 +26,10 @@ working tree). **Remember which**, because in Step 4 you must tell the tool via
 `submit_review` payload):
 
 - **Nothing specified** → review the local working tree; `source = { "type": "worktree" }`. Run:
-  - `git diff HEAD` — tracked changes, staged and unstaged (the tool captures the same, so your anchors line up; plain `git diff` misses staged changes). In a repo with no commits yet, run `git diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904` (git's empty tree) instead — every file is new.
+  - `git diff HEAD` — tracked changes, staged and unstaged (the tool captures the same, so your
+    anchors line up; plain `git diff` leaves out staged changes). In a repo with no commits yet,
+    run `git diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904` (git's empty tree) instead — every
+    file is new.
   - `git status --short` — note any untracked files (new files the diff above may not show)
   - For each untracked file you intend to include, `git diff --no-index -- /dev/null <file>` to see it as a new-file diff.
 - **A PR number or URL** → `source = { "type": "pr", "ref": "<arg>" }`. Run `gh pr diff <arg>`
@@ -55,6 +58,15 @@ Read **every** hunk. Each hunk header is `@@ -old_start,old_count +new_start,new
   (e.g. what safe default is used).
 - **review_focus**: the single riskiest/subtlest area, phrased as a concrete check, plus
   the specific `file` to scrutinize.
+- **open_questions** (optional, at most 3): "should we even do this?" questions, shown
+  to the reviewer *before* the code. Each is `{ question, context }`: `question` is one
+  sentence; `context` says why you ask and names the evidence (a file or a doc). Add one
+  only when you saw one of these:
+  - the diff is clearly larger than its stated goal;
+  - a simpler way exists and you can name it;
+  - the change goes against a decision written in the repo (`CLAUDE.md`, a doc, a comment).
+
+  Most reviews have **no** questions: then omit the field. Never invent one to fill it.
 
 Write for a reviewer who has NOT seen the code yet.
 
@@ -89,11 +101,43 @@ analysis on them — skip them when grouping, and don't count them in your narra
 
 ## Step 4 — Submit
 
+### Evidence — `verification`
+
+Optional. The checks **you ran in this session after your last edit** (tests, typecheck,
+lint, build), so the reviewer can see what was checked. The viewer labels them "Reported by
+the agent" and shows the PR's CI from GitHub next to them.
+
+- `checks` (at most 20): `{ command, status, summary? }`. `status` is `passed`, `failed` or
+  `not_run`. `summary` is one short line (e.g. "214 tests passed"), never pasted output.
+- Use `not_run` for a check the project has and you skipped. Be honest: a missing check
+  tells the reviewer to look harder.
+- `not_covered` (Markdown): what these checks would miss (e.g. "the Windows path code was
+  not run on Windows").
+- **Do not run new commands for this field.** Running checks is the project's job (CI,
+  hooks). Report only what you already ran.
+- If you ran nothing, omit `checks` and say so in `not_covered`. If you are reviewing
+  someone else's PR and ran nothing, omit the whole field.
+
+### Findings — `findings`
+
+Optional. If **another tool** made findings in this session (`/code-review`,
+`/security-review`, a CI reviewer), pass them so the reviewer sees each one on its line.
+
+- Each is `{ path, line, start_line?, side?, severity, title, body?, source? }`: `side` is
+  `new` (default) or `old`; `start_line` only for a range; `severity` is `important`, `nit`
+  or `pre_existing` (the problem was there before this change); `title` is one line;
+  `body` is short Markdown (at most 1,000 characters); `source` names the tool.
+- At most 50. **Path and line only — never code text** in any field.
+- **Do not search for bugs yourself in this step, and never invent a finding.**
+- A finding without a file and a line is not a finding: leave it out.
+- With no findings from another tool, omit the field.
+
 Call the **`submit_review`** tool on the `review-buddy` MCP server with
-`{ cwd, source, prologue, chapters }` — `cwd` is the absolute repo root from
-Step 0, and `source` is what you determined there (`worktree` / `pr` /
-`branch`). For a PR, `source` is REQUIRED — omitting it makes the tool fall
-back to the local working tree, and the viewer shows an empty diff.
+`{ cwd, source, prologue, chapters }` (plus `verification` and `findings` when you have
+them) — `cwd` is the absolute repo root from Step 0, and `source` is what you determined
+there (`worktree` / `pr` / `branch`). For a PR, `source` is REQUIRED — omitting it makes the tool fall back
+to the local working tree, and the viewer shows an empty diff.
+
 
 The tool opens the review in the reviewer's browser and returns its URL
 immediately. Relay the URL to the user (in case no browser window opened) and

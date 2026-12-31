@@ -6,13 +6,14 @@ import { join } from "node:path";
 import { captureDiff, capturePr, fileContent, resolveBase } from "@review-buddy/core/node/git";
 import { localGitSource } from "@review-buddy/core/node/local-source";
 import { resolveReview } from "@review-buddy/core/resolve";
-import type { AgentReview, PrMetadata, ReviewMeta } from "@review-buddy/core/types";
+import type { AgentReview, PrMetadata, ResolvedReview, ReviewMeta } from "@review-buddy/core/types";
 import { startServer } from "./http.ts";
-import type { RunningServer } from "./types.ts";
+import type { RunningServer, SessionResult } from "./types.ts";
 
 let dir: string;
 let server: RunningServer;
 let base: string;
+let review: ResolvedReview;
 
 const META: ReviewMeta = {
   aiGenerated: true,
@@ -57,7 +58,7 @@ beforeAll(async () => {
     ],
   };
   const pr: PrMetadata = capturePr(dir, base);
-  const { review } = resolveReview(agent, await captureDiff(dir, base), META, pr);
+  ({ review } = resolveReview(agent, await captureDiff(dir, base), META, pr));
   server = startServer({ review, cwd: dir, source: localGitSource(dir) });
 });
 
@@ -222,17 +223,258 @@ describe("HTTP server", () => {
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
+  test("POST /api/done refuses a malformed body and keeps waiting", async () => {
+    const res = await authed("api/done", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ verdict: "approve", comments: [{ path: "app.ts" }] }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain("comments.0");
+    const settled = await Promise.race([
+      server.done.then(() => true),
+      Bun.sleep(100).then(() => false),
+    ]);
+    expect(settled).toBe(false);
+  });
+
+  test("POST /api/done refuses a body that is not JSON: it is not taken as a plain Done", async () => {
+    const res = await authed("api/done", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: '{"verdict":"request_changes","comments":[',
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain("not valid JSON");
+    const settled = await Promise.race([
+      server.done.then(() => true),
+      Bun.sleep(100).then(() => false),
+    ]);
+    expect(settled).toBe(false);
+  });
+
+  test("POST /api/done with an empty body is a plain Done", async () => {
+    const s = startServer({ review, cwd: dir, source: localGitSource(dir) });
+    try {
+      const res = await fetch(`http://127.0.0.1:${s.port}/api/done`, {
+        method: "POST",
+        headers: { "x-review-buddy-token": s.token },
+      });
+      expect(res.status).toBe(200);
+      expect(await s.done).toEqual({});
+    } finally {
+      s.stop();
+    }
+  });
+
   test("POST /api/done unblocks the hook", async () => {
     const res = await (
       await authed("api/done", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ verdict: "approve" }),
+        // A client cannot claim the server stopped: unknown keys are dropped.
+        body: JSON.stringify({ verdict: "approve", superseded: true }),
       })
     ).json();
     expect(res.ok).toBe(true);
-    const done = await server.done;
-    expect(done.verdict).toBe("approve");
+    expect(await server.done).toEqual({ verdict: "approve" });
+  });
+
+  test("POST /api/done joins the answers onto the findings this server served", async () => {
+    const withFindings: ResolvedReview = {
+      ...review,
+      findings: [
+        {
+          id: "f1",
+          path: "app.ts",
+          line: 2,
+          side: "new",
+          severity: "important",
+          title: "b is wrong",
+          body: "The agent's own words.",
+          chapterIndex: 1,
+        },
+      ],
+    };
+    const s = startServer({ review: withFindings, cwd: dir, source: localGitSource(dir) });
+    try {
+      const res = await fetch(`http://127.0.0.1:${s.port}/api/done`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+        body: JSON.stringify({
+          verdict: "approve",
+          findings: [
+            { id: "f1", decision: "dismiss", reason: "intentional" },
+            { id: "stale", decision: "fix" },
+          ],
+        }),
+      });
+      expect(res.status).toBe(200);
+      const done = await s.done;
+      // The location, severity and title come from the review, not the browser,
+      // and the agent's own body does not travel back.
+      expect(done.answered).toEqual([
+        {
+          path: "app.ts",
+          line: 2,
+          start_line: undefined,
+          side: "new",
+          severity: "important",
+          title: "b is wrong",
+          decision: "dismiss",
+          reason: "intentional",
+        },
+      ]);
+      expect(done.findings).toHaveLength(2); // what the viewer sent, as it sent it
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("POST /api/done with nothing answered carries no answers", async () => {
+    const s = startServer({ review, cwd: dir, source: localGitSource(dir) });
+    try {
+      const res = await fetch(`http://127.0.0.1:${s.port}/api/done`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+        body: JSON.stringify({ verdict: "approve", findings: [{ id: "f1", decision: "fix" }] }),
+      });
+      expect(res.status).toBe(200);
+      expect((await s.done).answered).toBeUndefined();
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("POST /api/done hands what the reviewer sent to onDone, before done resolves", async () => {
+    const seen: SessionResult[] = [];
+    const s = startServer({
+      review,
+      cwd: dir,
+      source: localGitSource(dir),
+      onDone: (r) => seen.push(r),
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${s.port}/api/done`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+        body: JSON.stringify({ verdict: "request_changes", viewed: ["app.ts"] }),
+      });
+      expect(res.status).toBe(200);
+      // Called by the time the response is out, so the round is recorded
+      // before the hook tears the server down.
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ verdict: "request_changes", viewed: ["app.ts"] });
+      expect((await s.done).verdict).toBe("request_changes");
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("POST /api/done: a malformed viewed list refuses the body, and records nothing", async () => {
+    let calls = 0;
+    const s = startServer({
+      review,
+      cwd: dir,
+      source: localGitSource(dir),
+      onDone: () => calls++,
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${s.port}/api/done`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+        body: JSON.stringify({ verdict: "request_changes", viewed: ["app.ts", 7] }),
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: expect.stringContaining("viewed") });
+      expect(calls).toBe(0);
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("POST /api/done: an onDone that throws does not cost the reviewer their verdict", async () => {
+    const s = startServer({
+      review,
+      cwd: dir,
+      source: localGitSource(dir),
+      onDone: () => {
+        throw new Error("state folder is read-only");
+      },
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${s.port}/api/done`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+        body: JSON.stringify({ verdict: "approve", summary: "good" }),
+      });
+      expect(res.status).toBe(200);
+      expect((await s.done).summary).toBe("good");
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("a second verdict is refused: one review, one verdict, one recorded round", async () => {
+    const seen: SessionResult[] = [];
+    const s = startServer({
+      review,
+      cwd: dir,
+      source: localGitSource(dir),
+      onDone: (r) => seen.push(r),
+    });
+    try {
+      const post = (body: unknown) =>
+        fetch(`http://127.0.0.1:${s.port}/api/done`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+          body: JSON.stringify(body),
+        });
+      // The server keeps serving for a moment after the first Done (the
+      // response has to flush), so a second tab of the same review can post
+      // in that window.
+      expect((await post({ verdict: "request_changes", viewed: ["app.ts"] })).status).toBe(200);
+      const second = await post({ verdict: "approve" });
+      expect(second.status).toBe(409);
+      expect(await second.json()).toMatchObject({ error: expect.stringContaining("already") });
+      // The approval neither reaches the agent nor clears the round the first
+      // verdict stored.
+      expect(seen).toEqual([{ verdict: "request_changes", viewed: ["app.ts"] }]);
+      expect((await s.done).verdict).toBe("request_changes");
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("a malformed body is not a submission: the reviewer can still finish", async () => {
+    const s = startServer({ review, cwd: dir, source: localGitSource(dir) });
+    try {
+      const post = (body: string) =>
+        fetch(`http://127.0.0.1:${s.port}/api/done`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-review-buddy-token": s.token },
+          body,
+        });
+      expect((await post('{"verdict":"nope"}')).status).toBe(400);
+      expect((await post("{ not json")).status).toBe(400);
+      expect((await post('{"verdict":"approve"}')).status).toBe(200);
+      expect((await s.done).verdict).toBe("approve");
+    } finally {
+      s.stop();
+    }
+  });
+
+  test("the server never calls onDone when it is stopped instead of finished", async () => {
+    let calls = 0;
+    const s = startServer({
+      review,
+      cwd: dir,
+      source: localGitSource(dir),
+      onDone: () => calls++,
+    });
+    s.stop();
+    expect((await s.done).superseded).toBe(true);
+    expect(calls).toBe(0);
   });
 
   test("POST /api/done rejects an oversized body (content-length guard)", async () => {

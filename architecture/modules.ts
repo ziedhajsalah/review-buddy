@@ -60,10 +60,22 @@ const feature = (name: string, more: Partial<Module> = {}): Module => ({
 
 const FEATURES = [
   feature("repos"),
-  feature("pulls"),
-  feature("review-run"),
+  feature("pulls", {
+    uses: [
+      "desktop-ipc-contract",
+      "desktop-models",
+      "renderer-lib",
+      "renderer-model-choice",
+      "viewer",
+    ],
+  }),
+  feature("review-run", {
+    uses: ["desktop-ipc-contract", "desktop-models", "renderer-lib", "viewer"],
+  }),
   feature("post-review", { uses: ["core", "desktop-ipc-contract", "renderer-lib", "viewer"] }),
-  feature("settings"),
+  feature("settings", {
+    uses: ["desktop-ipc-contract", "renderer-lib", "renderer-model-choice", "viewer"],
+  }),
 ];
 
 export const MODULES: Module[] = [
@@ -114,7 +126,7 @@ export const MODULES: Module[] = [
     path: `${VIEWER}/src/lib`,
     entry: ["*.ts"],
     uses: ["core"],
-    packages: ["@pierre/diffs", "clsx", "tailwind-merge", "zod"],
+    packages: ["@pierre/diffs", "clsx", "shiki", "tailwind-merge", "zod"],
   },
   {
     name: "viewer-fixtures",
@@ -178,6 +190,7 @@ export const MODULES: Module[] = [
 
   // ── apps/desktop, shared by main, preload and renderer: types and channel names.
   { name: "desktop-ipc-contract", path: `${DESKTOP}/src/shared/ipc`, uses: ["core"] },
+  { name: "desktop-models", path: `${DESKTOP}/src/shared/models`, uses: ["desktop-ipc-contract"] },
   {
     name: "desktop-fixture",
     path: `${DESKTOP}/src/fixture`,
@@ -207,6 +220,7 @@ export const MODULES: Module[] = [
     path: `${DESKTOP}/src/main/app`,
     uses: [
       "desktop-ipc-contract",
+      "desktop-models",
       "main-agent",
       "main-github",
       "main-reviews",
@@ -214,7 +228,7 @@ export const MODULES: Module[] = [
       "main-settings",
     ],
     packages: ["electron", "@anthropic-ai/claude-agent-sdk"],
-    assets: ["@review-buddy/core/prompts/review-desktop.md?raw"],
+    assets: ["@review-buddy/core/prompts/review-desktop.md?raw", "../../../build/icon.png?asset"],
     node: true,
     can: ["env", "dynamic-import"],
   },
@@ -230,7 +244,14 @@ export const MODULES: Module[] = [
     path: `${DESKTOP}/src/main/agent`,
     // runner.ts loads the Agent SDK, so it is its own entry, imported late.
     entry: ["index.ts", "runner.ts", "sdk-version.ts"],
-    uses: ["core", "core-assets", "desktop-ipc-contract", "main-github", "main-reviews"],
+    uses: [
+      "core",
+      "core-assets",
+      "desktop-ipc-contract",
+      "desktop-models",
+      "main-github",
+      "main-reviews",
+    ],
     packages: ["@anthropic-ai/claude-agent-sdk", "zod"],
     node: true,
     can: ["env"],
@@ -238,7 +259,7 @@ export const MODULES: Module[] = [
   {
     name: "main-reviews",
     path: `${DESKTOP}/src/main/reviews`,
-    uses: ["core", "desktop-ipc-contract", "main-github"],
+    uses: ["core", "desktop-ipc-contract", "desktop-models", "main-github"],
     node: true,
   },
   {
@@ -249,7 +270,12 @@ export const MODULES: Module[] = [
     can: ["env"],
   },
   { name: "main-security", path: `${DESKTOP}/src/main/security`, uses: ["core"] },
-  { name: "main-settings", path: `${DESKTOP}/src/main/settings`, node: true },
+  {
+    name: "main-settings",
+    path: `${DESKTOP}/src/main/settings`,
+    uses: ["desktop-ipc-contract"],
+    node: true,
+  },
 
   // ── apps/desktop renderer: lib ← features (never each other) ← app ← the entry.
   {
@@ -264,10 +290,23 @@ export const MODULES: Module[] = [
     name: "renderer-app",
     path: `${RENDERER}/app`,
     entry: ["App.tsx"],
-    uses: ["desktop-ipc-contract", "renderer-lib", "viewer", ...FEATURES.map((f) => f.name)],
+    uses: [
+      "desktop-ipc-contract",
+      "renderer-lib",
+      "renderer-model-choice",
+      "viewer",
+      ...FEATURES.map((f) => f.name),
+    ],
     packages: ["react"],
   },
   ...FEATURES,
+  {
+    // The model pickers, which two features and the app shell show.
+    name: "renderer-model-choice",
+    path: `${RENDERER}/model-choice`,
+    uses: ["desktop-ipc-contract", "desktop-models", "viewer"],
+    packages: ["react"],
+  },
   {
     name: "renderer-lib",
     path: `${RENDERER}/lib`,

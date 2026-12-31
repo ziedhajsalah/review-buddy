@@ -42,13 +42,13 @@ core ← core/node
 core ← viewer (lib ← hooks ← components)     never fetches; gets a ReviewApi
 core, core/node ← plugin (runtime ← server ← cli, mcp)
 
-desktop: shared/ipc (the contract) ← main, preload, renderer
+desktop: shared/ipc (the contract) ← shared/models ← main, renderer; preload uses shared/ipc
   main:      index → app, ipc → agent, github, reviews (app also: settings, security)
-  renderer:  main.tsx → app → features/* → lib
+  renderer:  main.tsx → app → features/* → model-choice, lib
 ```
 
 This is the shape; the table is exact. Features never import each other: what
-two of them need goes to `lib`, and `app` puts them together.
+two of them need goes to `lib` or a module of its own (`model-choice`), and `app` puts them together.
 
 ## Adding a module
 

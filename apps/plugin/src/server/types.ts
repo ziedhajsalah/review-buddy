@@ -1,6 +1,5 @@
 import type { ReviewDataSource } from "@review-buddy/core/source";
-import type { ResolvedReview } from "@review-buddy/core/types";
-import type { DoneResult } from "@review-buddy/core/viewer-api";
+import type { AnsweredFinding, DoneResult, ResolvedReview } from "@review-buddy/core/types";
 
 export interface ServerContext {
   review: ResolvedReview;
@@ -10,12 +9,26 @@ export interface ServerContext {
   source: Pick<ReviewDataSource, "fileContent">;
   /** Directory of the built React UI (ui/dist). Falls back to a placeholder. */
   uiDir?: string;
-  /** Phase 2 spike: REVIEW_BUDDY_ROUNDTRIP — exposes the verdict UI via /api/config. */
+  /** Show the verdict UI (approve / request changes), via /api/config. */
   roundtrip?: boolean;
+  /**
+   * Called once with what the reviewer sent, before `done` resolves: how the
+   * round store records this round (session.ts). A callback keeps the server
+   * transport-only: it never touches the filesystem for it. A failure here
+   * does not cost the review.
+   */
+  onDone?: (result: SessionResult) => void;
 }
 
 /** How a review ended: the reviewer's answer, or a newer review took its place. */
 export interface SessionResult extends DoneResult {
+  /**
+   * `findings` (answers by id) joined onto the review this server served, so
+   * the agent is told the tool's own location and title for each one. Joined
+   * here because this is where the resolved review is: the browser never sends
+   * a finding's text back. Empty when nothing was answered.
+   */
+  answered?: AnsweredFinding[];
   /** True when the server was stopped before the reviewer finished (e.g. a
    *  newer review superseded it) — `stop()` settles `done` with this so
    *  awaiting callers never hang on a server that can't receive /api/done. */

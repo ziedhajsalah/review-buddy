@@ -1,10 +1,13 @@
-import type { DoneResult } from "@review-buddy/core/viewer-api";
+import type { DoneResult } from "@review-buddy/core/types";
 import { useState } from "react";
 import type { ReviewApi } from "../api/review-api.tsx";
 import { clearReviewFileState } from "./chapterFileSet.ts";
 
 /** Sends Done (or a verdict) once at a time, and what became of it. */
-export function useSubmitReview(api: ReviewApi, onMarkedDone?: () => void) {
+export function useSubmitReview(
+  api: ReviewApi,
+  { onMarkedDone, onSubmitted }: { onMarkedDone?: () => void; onSubmitted?: () => void },
+) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   // afterDone "keep": done, but the review stays open (desktop).
@@ -22,6 +25,7 @@ export function useSubmitReview(api: ReviewApi, onMarkedDone?: () => void) {
       } else {
         clearReviewFileState(api.reviewKey);
         setSubmitted(true);
+        onSubmitted?.();
       }
     } catch (e) {
       setSubmitError(String(e));
@@ -32,3 +36,5 @@ export function useSubmitReview(api: ReviewApi, onMarkedDone?: () => void) {
 
   return { submit, submitting, submitted, doneHere, submitError };
 }
+
+export type ReviewSubmission = ReturnType<typeof useSubmitReview>;

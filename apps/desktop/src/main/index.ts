@@ -23,11 +23,13 @@ import {
   createGitHubRepos,
   createPrClones,
   createReviewJobs,
+  createReviewModels,
   createReviewPosting,
   createReviewStore,
   createWindow,
   hardenNavigation,
   hardenSessions,
+  identifyApp,
   isTrustedPage,
   prCheck,
   registerAppScheme,
@@ -43,6 +45,7 @@ app.whenReady().then(async () => {
   if (app.commandLine.hasSwitch("pr-check")) {
     return prCheck(app.commandLine.getSwitchValue("pr-check"));
   }
+  identifyApp();
 
   const settings = appSettings();
   const github = createGitHubAuth(settings);
@@ -57,7 +60,8 @@ app.whenReady().then(async () => {
     console.log(`[review-buddy] claude code: ${status.state}: ${found}`);
   });
   const clones = createPrClones(github);
-  const jobs = createReviewJobs(store, github, repos, claudeCode, clones);
+  const models = createReviewModels(settings, claudeCode);
+  const jobs = createReviewJobs(store, github, repos, claudeCode, clones, models);
   const pulls = createGitHubPulls(github, store);
   // Quitting stops the reviews (and their Claude Code process).
   app.on("before-quit", () => jobs.stopAll());
@@ -67,7 +71,7 @@ app.whenReady().then(async () => {
   const posting = createReviewPosting(github, store);
   registerReviewIpc(store, jobs, clones, posting, isTrustedPage);
   registerGitHubIpc(github, repos, pulls, isTrustedPage);
-  registerClaudeIpc(claudeCode, chooseClaudePath, isTrustedPage);
+  registerClaudeIpc(claudeCode, chooseClaudePath, models.catalog, models.default, isTrustedPage);
   createWindow();
 
   // `--review-pr=<owner/repo#123 | PR URL>`: start reviewing that PR at once.

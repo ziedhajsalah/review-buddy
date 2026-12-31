@@ -1,4 +1,6 @@
 /** The installed Claude Code (US-21). */
+import type { ModelsBridge } from "./models.ts";
+
 /**
  * The installed Claude Code the reviews run (US-21). "missing": not found
  * (or the chosen one is gone); "too-old": older than the Agent SDK's Claude
@@ -25,8 +27,8 @@ export interface ClaudeCodeStatus {
 /** Claude Code's install page (Settings links to it when none is found). */
 export const CLAUDE_CODE_INSTALL_URL = "https://code.claude.com/docs/en/setup";
 
-/** Every call answers with the new status. */
-export interface ClaudeBridge {
+/** Every call here answers with the new status. */
+export interface ClaudeBridge extends ModelsBridge {
   /** The last check (main checks at start and before each review). */
   status(): Promise<ClaudeCodeStatus>;
   /** Checks again. */

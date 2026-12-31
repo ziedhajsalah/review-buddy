@@ -17,9 +17,11 @@
  * Dependencies are passed in (no Electron import), so this is tested with bun
  * against recorded responses (fixtures/).
  */
+
 import { type ParsedFile, parseDiff } from "@review-buddy/core/diff";
 import type { ReviewDataSource } from "@review-buddy/core/source";
 import type { PrMetadata } from "@review-buddy/core/types";
+import { readCi } from "./ci-checks.ts";
 import { errorText, type GitHubDeps, repoCalls } from "./http.ts";
 import { type DiffFileInfo, prFileReader } from "./pr-files.ts";
 import { type PrRef, parsePrRef, SHA } from "./pr-ref.ts";
@@ -141,12 +143,19 @@ export async function openGitHubPr(prRef: PrRef, deps: OpenDeps): Promise<GitHub
     return diffLoad;
   };
 
+  // 4. CI of the head commit, read on the first `pr()` (and kept).
+  let prLoad: Promise<PrMetadata> | null = null;
+  const loadPr = () => {
+    prLoad ??= readCi(get, `${repoUrl}/commits/${headSha}`).then((ci) => ({ ...pr, ...ci }));
+    return prLoad;
+  };
+
   return {
     ref,
     headSha,
     baseSha,
     diff: async () => (await loadDiff()).raw,
-    pr: async () => pr,
+    pr: loadPr,
     files: async () =>
       [...(await loadDiff()).files.values()].map(({ path, oldPath, changeType, binary }) =>
         oldPath === undefined

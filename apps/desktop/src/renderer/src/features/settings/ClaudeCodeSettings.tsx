@@ -13,7 +13,9 @@ import {
   type ClaudeCodeStatus,
 } from "../../../../shared/ipc/index.ts";
 import { ipcErrorMessage } from "../../lib/ipc-error.ts";
+import type { Models } from "../../model-choice/index.ts";
 import { claudeTitle } from "./claude-status.ts";
+import { ModelSettings } from "./ModelSettings.tsx";
 
 /**
  * Settings: the installed Claude Code the reviews run (US-21): where it is,
@@ -23,19 +25,30 @@ export function ClaudeCodeSettings({
   bridge,
   status,
   onStatus,
+  models,
 }: {
   bridge: ClaudeBridge;
   status: ClaudeCodeStatus | null;
   onStatus: (status: ClaudeCodeStatus) => void;
+  /** The model list and the default choice (US-22), loaded by the app shell. */
+  models: Models;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  const run = async (step: () => Promise<ClaudeCodeStatus>) => {
+  /**
+   * Runs one Claude Code step. `another` says the binary may have changed, so
+   * the model list is asked for again: another Claude Code may offer other
+   * models, and main has already forgotten its own list.
+   */
+  const run = async (step: () => Promise<ClaudeCodeStatus>, another = false) => {
     setBusy(true);
     setError(undefined);
     try {
-      onStatus(await step());
+      const next = await step();
+      onStatus(next);
+      // Only when it really is another binary (Choose… may be cancelled).
+      if (another && next.path !== status?.path) models.reload();
     } catch (e) {
       setError(ipcErrorMessage(e));
     } finally {
@@ -96,11 +109,11 @@ export function ClaudeCodeSettings({
           <Button variant="outline" disabled={busy} onClick={() => run(bridge.check)}>
             Check again
           </Button>
-          <Button variant="outline" disabled={busy} onClick={() => run(bridge.choose)}>
+          <Button variant="outline" disabled={busy} onClick={() => run(bridge.choose, true)}>
             Choose…
           </Button>
           {status?.chosen ? (
-            <Button variant="ghost" disabled={busy} onClick={() => run(bridge.search)}>
+            <Button variant="ghost" disabled={busy} onClick={() => run(bridge.search, true)}>
               Search for it instead
             </Button>
           ) : null}
@@ -110,6 +123,7 @@ export function ClaudeCodeSettings({
             {error}
           </p>
         ) : null}
+        <ModelSettings models={models} />
       </CardContent>
     </Card>
   );

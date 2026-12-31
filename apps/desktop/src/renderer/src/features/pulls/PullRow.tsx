@@ -1,15 +1,18 @@
 import { Badge, Button } from "@review-buddy/viewer/ui";
-import type { PullSummary } from "../../../../shared/ipc/index.ts";
+import type { ClaudeModelOption, PullSummary } from "../../../../shared/ipc/index.ts";
+import { choiceLabel } from "../../../../shared/models/index.ts";
 import { elapsed, timeAgo } from "../../lib/format.ts";
 import { postedLabel } from "../../lib/posted-label.ts";
 import { PHASES } from "../../lib/review-phases.ts";
 import { useNow } from "../../lib/use-now.ts";
-import { type PullRowState, sizeText } from "./pull-state.ts";
+import { PullLabels } from "./PullLabels.tsx";
+import { type PullOwnership, type PullRowState, sizeText } from "./pull-state.ts";
 
 /** One PR: its size and state, and what can be done with it now. */
 export function PullRow({
   pull,
   row,
+  ownership,
   selected,
   onToggle,
   onReview,
@@ -17,13 +20,17 @@ export function PullRow({
   onFollow,
   onStop,
   blocked,
+  models,
 }: {
   pull: PullSummary;
   row: PullRowState;
+  ownership: PullOwnership;
   blocked?: string;
   selected: boolean;
   onToggle: () => void;
   onReview: (fresh: boolean) => void;
+  /** The model list, to name what the review was made with (US-22). */
+  models: ClaudeModelOption[];
   onOpenReview: (review: {
     reviewKey: string;
     pr: string;
@@ -35,9 +42,16 @@ export function PullRow({
 }) {
   const n = pull.number;
   const { job, review, failed } = row;
+  const { mine, reviewRequested } = ownership;
+  // What the review shown here was made with (US-22).
+  const madeWith = choiceLabel(models, review);
   const now = useNow(job?.state === "running");
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+    <li
+      className={`flex flex-wrap items-center gap-3 border-l-2 px-4 py-3 ${
+        reviewRequested ? "border-l-primary" : mine ? "border-l-border" : "border-l-transparent"
+      }`}
+    >
       <input
         type="checkbox"
         aria-label={`Select #${n}`}
@@ -58,13 +72,29 @@ export function PullRow({
             {pull.title}
           </a>
           {pull.draft ? (
-            <Badge variant="outline" className="font-normal text-muted-foreground">
+            <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
               Draft
             </Badge>
           ) : null}
+          {reviewRequested ? (
+            <Badge
+              className="shrink-0 font-normal"
+              title="GitHub is waiting for your review of this pull request."
+            >
+              Review requested
+            </Badge>
+          ) : null}
+          <PullLabels labels={pull.labels} />
         </div>
         <div className="mt-0.5 truncate text-[0.72rem] text-muted-foreground">
-          @{pull.author}
+          {mine ? (
+            <span className="font-medium text-primary" title="You opened this pull request.">
+              @{pull.author}
+              <span className="sr-only"> (you)</span>
+            </span>
+          ) : (
+            `@${pull.author}`
+          )}
           {pull.updatedAt ? ` · updated ${timeAgo(pull.updatedAt, Date.now())}` : ""}
           {pull.size ? ` · ${sizeText(pull.size)}` : ""}
           {failed ? (
@@ -121,6 +151,14 @@ export function PullRow({
           </>
         ) : (
           <>
+            {madeWith ? (
+              <span
+                className="text-[0.7rem] text-muted-foreground"
+                title="What this review was made with. Pick another above and run it again."
+              >
+                {madeWith}
+              </span>
+            ) : null}
             {review ? (
               <>
                 {review.current && review.posted ? (

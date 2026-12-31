@@ -14,12 +14,20 @@ export type {
   GitHubBridge,
   GitHubListError,
   GitHubStatus,
+  PullLabel,
   PullPage,
   PullSummary,
   RepoPage,
   RepoSummary,
 } from "./github.ts";
 export type { ReviewErrorKind, ReviewJobStatus, ReviewJobsBridge, ReviewPhase } from "./jobs.ts";
+export type {
+  ClaudeModelCatalog,
+  ClaudeModelOption,
+  ModelChoice,
+  ModelsBridge,
+  ReviewEffort,
+} from "./models.ts";
 export type {
   PostedReview,
   PostingBridge,

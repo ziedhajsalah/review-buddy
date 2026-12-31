@@ -7,6 +7,7 @@
   "exports": {
     "./review.schema.json": "./schemas/review.schema.json",
     "./prompts/review-desktop.md": "./prompts/review-desktop.md",
+    "./checks": "./src/checks.ts",
     "./diff": "./src/diff.ts",
     "./messages": "./src/messages.ts",
     "./meta": "./src/meta.ts",
@@ -14,6 +15,7 @@
     "./node/local-source": "./src/node/local-source.ts",
     "./node/test-repo": "./src/node/test-repo.ts",
     "./resolve": "./src/resolve.ts",
+    "./rounds": "./src/rounds.ts",
     "./source": "./src/source.ts",
     "./types": "./src/types.ts",
     "./validate": "./src/validate.ts",

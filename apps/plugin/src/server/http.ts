@@ -3,15 +3,16 @@
  * pattern) and exposes its endpoints:
  *
  *   GET  /api/review        -> the merged ResolvedReview (sources A+B+computed)
- *   GET  /api/config        -> { roundtrip } — REVIEW_BUDDY_ROUNDTRIP flag for the client
+ *   GET  /api/config        -> { roundtrip } — whether the viewer shows the verdict UI
  *   GET  /api/file-content  -> full file for expand/word-level (source C)
- *   POST /api/done          -> reviewer closed the viewer; unblocks the hook
+ *   POST /api/done          -> reviewer finished (verdict, note, line comments); unblocks the hook
  *
  * `done` resolves when the reviewer is finished, which is how the blocking
  * PreToolUse hook knows to return control to the agent.
  */
 import { allowedPaths } from "@review-buddy/core/resolve";
 import { type ApiContext, handleApi } from "./api.ts";
+import { doneHandler } from "./done.ts";
 import { refuse } from "./guard.ts";
 import { serveStatic } from "./static-files.ts";
 import type { RunningServer, ServerContext, SessionResult } from "./types.ts";
@@ -22,7 +23,11 @@ export function startServer(ctx: ServerContext): RunningServer {
     resolveDone = res;
   });
 
-  const api: ApiContext = { ...ctx, allowed: allowedPaths(ctx.review), onDone: resolveDone };
+  const api: ApiContext = {
+    ...ctx,
+    allowed: allowedPaths(ctx.review),
+    done: doneHandler({ review: ctx.review, record: ctx.onDone, finish: resolveDone }),
+  };
 
   const token = crypto.randomUUID();
 

@@ -21,6 +21,7 @@ import type { AgentReview } from "@review-buddy/core/types";
 import { config, pluginRoot } from "../runtime/index.ts";
 import { openBrowser } from "./browser.ts";
 import { startServer } from "./http.ts";
+import { applyRound, openRounds } from "./rounds.ts";
 import type { RunningServer } from "./types.ts";
 
 function uiDir(): string | undefined {
@@ -32,9 +33,16 @@ function uiDir(): string | undefined {
 
 export interface SessionOptions {
   /**
-   * Show the verdict (approve / request changes) UI. Default: the
-   * REVIEW_BUDDY_ROUNDTRIP env flag. Standalone blocking mode forces it on —
-   * its whole point is returning the verdict to the agent.
+   * Remember this round, so the next submission of the same change can say
+   * what moved and carry the reviewer's viewed marks over. Default: on with
+   * round-trip, since a round only exists when a verdict can travel.
+   */
+  rounds?: boolean;
+  /**
+   * Show the verdict (approve / request changes) UI. Default:
+   * `config.roundtrip()`. Standalone mode decides itself: blocking forces it
+   * on (its whole point is returning the verdict), detached forces it off
+   * (nothing can carry a verdict back).
    */
   roundtrip?: boolean;
 }
@@ -65,12 +73,20 @@ export async function openReviewSession(
     console.error("[review-buddy] PR head not fetchable — full-file expansion disabled.");
   }
 
+  // A round only exists where a verdict can travel: with no round-trip there
+  // is no "request changes", so there is never a second round to compare with.
+  const roundtrip = opts.roundtrip ?? config.roundtrip();
+  const rounds =
+    (opts.rounds ?? roundtrip) ? openRounds(cwd, agent, diff, review.findings) : undefined;
+  if (rounds) applyRound(review, rounds);
+
   const server = startServer({
     review,
     cwd,
     source,
     uiDir: uiDir(),
-    roundtrip: opts.roundtrip ?? config.roundtrip(),
+    roundtrip,
+    onDone: rounds?.save,
   });
   console.error(`[review-buddy] Review ready at ${server.url}`);
   if (config.noOpen()) {

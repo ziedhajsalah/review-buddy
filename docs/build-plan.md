@@ -72,13 +72,47 @@ narrative + inventory only, never hunk bytes); and the **agent feedback loop** �
 through the hook's `hookSpecificOutput.additionalContext` (Claude Code) or the tool-result
 text (standalone), capped so it can't flood the agent's context.
 
+**Theme & font picker ✅ shipped** (post-Phase 1): the toolbar's Theme toggle became a
+"Theme & font" popover — color mode, a light and a dark syntax theme (all 69 themes
+`@pierre/diffs` can render; catalog in `packages/viewer/src/appearance.ts`), and the code
+font (JetBrains Mono by default, 7 more free OFL fonts self-hosted in
+`packages/viewer/src/fonts/`, or the system monospace) with size + ligature controls and a
+live preview; GitHub themes and JetBrains Mono stay the defaults. Keyboard shortcuts now
+skip keys a dialog/popover already handled (`preventDefault`), so Esc closes the overlay
+without also leaving the chapter.
+
 ## Phase 2 — Progress & round-trip
 
-- Persist viewed state (files/chapters) → `POST /api/file-viewed`; reflect in
-  the chapter list.
-- Verdict submission: `POST /api/feedback`; hook returns
-  `permissionDecision: "deny"` with annotations as `permissionDecisionReason`
-  so the agent acts on feedback. "Collapse all files" control.
+**Line comments ✅ shipped (viewer only):** the gutter "+" of `@pierre/diffs`
+(`enableGutterUtility`) opens a comment on its line, or on the lines dragged over (line
+numbers also select lines, shift-click for a range); comments render under their line as
+`lineAnnotations`, can be edited and deleted, are listed in the chapter sidebar (a click
+scrolls to one) and counted on the overview, and are part of copy-as-Markdown. They are
+kept in localStorage per review (`packages/viewer/src/lib/comments.ts`) and cleared on
+submit like viewed state. Each one is a `ReviewComment` (`packages/core/src/types.ts`):
+`{ chapterIndex, path, side, line, startSide?, startLine?, body }` — the `Annotation` of
+`DESIGN-roundtrip.md` §2 plus the range start.
+
+**Verdict round-trip ✅ shipped (plugin):** on by default (`REVIEW_BUDDY_ROUNDTRIP=0`
+turns it off). "Request changes" POSTs `{ verdict, summary, comments }` to `/api/done`;
+the server validates it (`parseDoneResult`, 400 when malformed) and the hook returns
+`deny` with `requestChangesMessage` (the note, then the comments by file and line, cut to
+6,000 characters with "…and N more not shown") as the reason; the agent fixes and
+re-submits (at most 3 times, in the skill's prose). Done POSTs `{ verdict: "approve",
+comments }` → `allow`, with `approvalMessage` in `additionalContext`. Standalone blocking
+returns the same text; detached shows no verdict UI. A hook `deny` is honored in
+`bypassPermissions` mode (checked by hand with Claude Code 2.1.312).
+
+- ~~Persist viewed state (files/chapters) → `POST /api/file-viewed`; reflect in
+  the chapter list.~~ **Done**, by another route: plan 020 part 1 carries the
+  marks on the verdict instead of on their own endpoint. Each submission still
+  gets a new port and so a new localStorage origin, so they travel with
+  `/api/done` (`viewed`), are stored per change by the server
+  (`~/.review-buddy/rounds`), and come back on the next review
+  (`ResolvedReview.round.viewedPaths`). `/api/file-viewed` is not needed: a
+  reload inside one round still uses localStorage.
+- Desktop: post line comments to GitHub as inline review comments (today it posts the
+  verdict and summary only).
 
 ## Phase 3 — Collaboration & integration
 
@@ -88,6 +122,33 @@ text (standalone), capped so it can't flood the agent's context.
 ## Phase 4 — Conversational assistant
 
 - In-context AI agent (`/api/ai/*`) for questions within the PR context.
+
+## Review enhancements (plans 017–021)
+
+Five plans in `docs/plans/` (start at `docs/plans/README.md`). **Built:** direction
+questions shown first (017), an evidence panel (018), and findings from other tools
+shown on their line and answered by the reviewer (019 — part 1 read only, part 2 the
+answers, which travel to the agent with the verdict), and rounds (020): the server
+remembers each change, so a re-review knows which round it is and opens with
+the files the agent has not touched already marked viewed — which closes the
+"persist viewed state" item of Phase 2 — and shows the reviewer the round: a
+badge, the files changed since the last round (marked, and filtered to by
+default), the last round's comments with whether their lines changed, a nudge
+after many rounds, and no repeats of a dismissed finding. **Proposed:**
+attention scaled by risk with sensitive paths (021). The README there also lists what was left to the
+project's own harness (bug hunting, running checks, `REVIEW.md` tooling) and why.
+
+**Moved code ✅ shipped (plan 022, first version):** the tool finds blocks of lines
+that were removed in one place and added in another, unchanged
+(`packages/core/src/moves.ts`, from the real diff — never the agent), and
+`resolveReview` gives each end its chapter (`ResolvedReview.moves`). The viewer puts a
+note under each end ("31 lines moved here from … — identical"; when the lines match
+only with their leading and trailing whitespace ignored, "not identical … check it",
+because that can change a multiline string or Python/YAML structure) with a jump to the other end, a **moved code** badge on the file, a list in
+the chapter sidebar and one line on the Overview. A move with small edits is marked as
+its unchanged parts. Not yet: dimming or folding the moved lines, copies of code that
+was not removed (their source is not in the diff), whole-file copies, moved lines in
+the stats — see `docs/plans/022-move-detection.md`.
 
 ## Open questions (still open)
 

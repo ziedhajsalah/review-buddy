@@ -16,8 +16,11 @@ export const isTrustedPage = (url: string) => isRendererUrl(url, devServerUrl);
 
 /** Sends an event to our own page only, in every window. */
 export function sendToRenderer(channel: string, payload: unknown): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    const page = win.webContents;
-    if (isTrustedPage(page.getURL())) page.send(channel, payload);
-  }
+  for (const win of BrowserWindow.getAllWindows()) sendToWindow(win, channel, payload);
+}
+
+/** Sends an event to one window, if it shows our own page. */
+export function sendToWindow(win: BrowserWindow, channel: string, payload: unknown): void {
+  const page = win.webContents;
+  if (isTrustedPage(page.getURL())) page.send(channel, payload);
 }

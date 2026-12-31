@@ -1,4 +1,6 @@
 /** The agent reviews in progress (US-12, US-14, US-15). */
+import type { ModelChoice, ReviewEffort } from "./models.ts";
+
 /**
  * Where a review is (US-15), in order: reading the PR from GitHub, Claude
  * starting and reading the diff and files, Claude writing the chapters, and
@@ -38,6 +40,12 @@ export interface ReviewJobStatus {
   endedAt?: number;
   /** Resolution notes of the review shown: places its anchors did not match. */
   notes?: string[];
+  /** The model and effort this job was started with (absent: the default). */
+  requested?: ModelChoice;
+  /** The model Claude actually ran, as soon as it says so. */
+  model?: string;
+  /** The effort it really ran at (the default and any clamping applied). */
+  effort?: ReviewEffort;
   error?: string;
   errorKind?: ReviewErrorKind;
 }
@@ -50,11 +58,16 @@ export interface ReviewJobsBridge {
    * "Try again" of a failed review. A saved review of the PR's current head
    * is used at once, without Claude, unless `fresh` (US-16).
    */
-  start(pr: string, options?: { fresh?: boolean }): Promise<ReviewJobStatus>;
+  start(pr: string, options?: { fresh?: boolean } & ModelChoice): Promise<ReviewJobStatus>;
   /** Stops a running job, or takes a queued one out of the queue. */
   stop(id: number): Promise<ReviewJobStatus[]>;
   /** Queued and running jobs, and the last finished ones, oldest first. */
   jobs(): Promise<ReviewJobStatus[]>;
   /** Calls `listener` with the job list on every change; returns "unsubscribe". */
   onJobs(listener: (jobs: ReviewJobStatus[]) => void): () => void;
+  /**
+   * Calls `listener` with an ended job when the user clicks its notification;
+   * returns "unsubscribe".
+   */
+  onOpenJob(listener: (job: ReviewJobStatus) => void): () => void;
 }

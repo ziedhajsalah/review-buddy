@@ -1,4 +1,5 @@
 /** What the app keeps on disk: saved reviews (US-16) and local copies (US-19). */
+import type { ReviewEffort } from "./models.ts";
 import type { PostedReview } from "./posting.ts";
 
 /** A review saved on disk (US-16), as the settings list it. */
@@ -15,6 +16,9 @@ export interface SavedReviewInfo {
   bytes: number;
   /** When the reviewer pressed Done (US-17). */
   doneAt?: string;
+  /** The model that wrote it (as Claude reported it) and the effort asked for. */
+  model?: string;
+  effort?: ReviewEffort;
   /** The last review posted to GitHub for this commit (US-20). */
   posted?: PostedReview;
 }

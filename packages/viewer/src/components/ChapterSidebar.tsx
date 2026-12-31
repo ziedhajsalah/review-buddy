@@ -1,27 +1,57 @@
-import type { ResolvedChapter, ResolvedFile } from "@review-buddy/core/types";
-import { cn } from "../lib/utils.ts";
+import type {
+  PreviousComment,
+  ResolvedChapter,
+  ResolvedFinding,
+  ResolvedReview,
+} from "@review-buddy/core/types";
+import type { ChapterFeedback } from "../hooks/useChapterFeedback.ts";
+import type { ChapterFiles } from "../hooks/useChapterFiles.ts";
+import type { LineComment } from "../lib/comments.ts";
+import type { MoveMark } from "../lib/moves.ts";
+import { ChapterFileList } from "./ChapterFileList.tsx";
+import { CommentList, FindingList, MoveList, PreviousRoundComments } from "./ChapterItemLists.tsx";
 import { DiffStat } from "./DiffStat.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { RiskBadge } from "./RiskBadge.tsx";
 
-/** The left pane of a chapter: what it is about, its risk, and its files. */
+/** The left pane of a chapter: what it is about, its risk, its files, and what is on their lines. */
 export function ChapterSidebar({
+  review,
   chapter,
-  files,
+  list,
+  changed,
   viewed,
-  filter,
-  onFilter,
+  anyExpanded,
+  onToggleAllCollapsed,
   onFile,
+  feedback,
+  roundtrip,
+  moveMarks,
+  onOpenComment,
+  onOpenFinding,
+  onOpenMove,
+  onOpenPreviousComment,
 }: {
+  review: ResolvedReview;
   chapter: ResolvedChapter;
-  /** The chapter's files that match `filter`. */
-  files: ResolvedFile[];
+  list: ChapterFiles;
+  /** Paths changed since the last round; null on a first round. */
+  changed: ReadonlySet<string> | null;
   viewed: ReadonlySet<string>;
-  filter: string;
-  onFilter: (filter: string) => void;
+  anyExpanded: boolean;
+  onToggleAllCollapsed: () => void;
   /** A file was picked: show it. */
   onFile: (path: string) => void;
+  feedback: ChapterFeedback;
+  roundtrip: boolean;
+  moveMarks: readonly MoveMark[];
+  onOpenComment: (comment: LineComment) => void;
+  onOpenFinding: (finding: ResolvedFinding) => void;
+  onOpenMove: (mark: MoveMark) => void;
+  onOpenPreviousComment: (comment: PreviousComment) => void;
 }) {
+  const { round } = review;
+  const { findings, openHere, chapterComments } = feedback;
   return (
     <aside className="w-80 shrink-0 overflow-y-auto border-r border-border bg-card px-5 py-5">
       {/* The chapter spine: an oversized serif numeral beside the title,
@@ -47,32 +77,36 @@ export function ChapterSidebar({
         <Markdown value={chapter.description} />
       </div>
 
-      <h2 className="mt-6 mb-2 font-mono text-[0.66rem] font-medium uppercase tracking-[0.09em] text-muted-foreground">
-        {chapter.files.length} file{chapter.files.length === 1 ? "" : "s"}
-      </h2>
-      <input
-        value={filter}
-        onChange={(e) => onFilter(e.target.value)}
-        placeholder="Filter files…"
-        className="mb-2 w-full rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs"
+      <ChapterFileList
+        chapter={chapter}
+        list={list}
+        changed={changed}
+        lastRound={round && round.number - 1}
+        viewed={viewed}
+        anyExpanded={anyExpanded}
+        onToggleAllCollapsed={onToggleAllCollapsed}
+        onFile={onFile}
       />
-      <ul className="space-y-0.5">
-        {files.map((f) => (
-          <li key={f.path}>
-            <button
-              type="button"
-              onClick={() => onFile(f.path)}
-              className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-background"
-            >
-              <span className={cn("truncate font-mono", viewed.has(f.path) && "opacity-50")}>
-                {viewed.has(f.path) ? "✓ " : ""}
-                {f.path.split("/").pop()}
-              </span>
-              <DiffStat additions={f.additions} deletions={f.deletions} />
-            </button>
-          </li>
-        ))}
-      </ul>
+      {findings.length > 0 && (
+        <FindingList
+          findings={findings}
+          answerOf={feedback.answerOf}
+          openCount={roundtrip ? openHere.length : 0}
+          onOpen={onOpenFinding}
+        />
+      )}
+      {moveMarks.length > 0 && <MoveList marks={moveMarks} onOpen={onOpenMove} />}
+      {chapterComments.length > 0 && (
+        <CommentList comments={chapterComments} onOpen={onOpenComment} />
+      )}
+      {round && round.previousComments.length > 0 && (
+        <PreviousRoundComments
+          comments={round.previousComments}
+          lastRound={round.number - 1}
+          chapters={review.chapters}
+          onOpen={onOpenPreviousComment}
+        />
+      )}
     </aside>
   );
 }

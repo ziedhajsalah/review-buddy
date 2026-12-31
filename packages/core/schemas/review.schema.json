@@ -34,6 +34,94 @@
         }
       ]
     },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. The checks YOU ran in this session after your last edit (tests, typecheck, lint), shown to the reviewer as evidence. Do not run new commands for this field.",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["command", "status"],
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "The command, e.g. `pnpm test`."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["passed", "failed", "not_run"],
+                "description": "'not_run' = a check the project has that you skipped."
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "One short line, e.g. '214 tests passed'. Never pasted output."
+              }
+            }
+          }
+        },
+        "not_covered": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Markdown: what these checks would miss. If you ran nothing, say so here."
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "Optional. Findings that ANOTHER tool made in this session (/code-review, /security-review, a CI reviewer), each placed on its file and line. Do not search for bugs yourself for this field and never invent one. Path and line only: never put code text in any field.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "line", "severity", "title"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "description": "Repo-relative file path." },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The finding's line (the last line of a range) on `side`."
+          },
+          "start_line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The first line, for a range."
+          },
+          "side": {
+            "type": "string",
+            "enum": ["new", "old"],
+            "description": "'new' (default) = the changed file; 'old' = the base file (a removed line)."
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["important", "nit", "pre_existing"],
+            "description": "'pre_existing' = the problem was there before this change."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "One line."
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Markdown: why it matters. No code text."
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The tool that found it, e.g. '/code-review'."
+          }
+        }
+      }
+    },
     "prologue": {
       "type": "object",
       "additionalProperties": false,
@@ -65,6 +153,27 @@
               "description": "Concrete check phrased for the reviewer."
             },
             "file": { "type": "string", "description": "The single file to scrutinize most." }
+          }
+        },
+        "open_questions": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "Optional. Scope or direction questions for the reviewer, shown before the code. Most reviews have none.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["question"],
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "description": "One sentence: should this change be made this way at all?"
+              },
+              "context": {
+                "type": "string",
+                "description": "Why you ask, naming the file or doc that is the evidence."
+              }
+            }
           }
         }
       }

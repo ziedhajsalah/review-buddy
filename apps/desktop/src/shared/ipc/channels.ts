@@ -17,6 +17,8 @@ export const IPC = {
   postedReview: "review:posted",
   /** Main → renderer: the job list changed (an event, not a call). */
   reviewJobsChanged: "review:jobs-changed",
+  /** Main → renderer: show this ended job (its notification was clicked). */
+  openReviewJob: "review:open-job",
   githubStatus: "github:status",
   githubSignInWithToken: "github:sign-in-with-token",
   githubUseGh: "github:use-gh",
@@ -25,6 +27,9 @@ export const IPC = {
   githubMarkRepoUsed: "github:mark-repo-used",
   githubPulls: "github:pulls",
   claudeStatus: "claude:status",
+  claudeModels: "claude:models",
+  claudeChoice: "claude:choice",
+  claudeSetChoice: "claude:set-choice",
   claudeCheck: "claude:check",
   claudeChoose: "claude:choose",
   claudeSearch: "claude:search",

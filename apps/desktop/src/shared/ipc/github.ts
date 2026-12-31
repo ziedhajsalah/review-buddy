@@ -1,4 +1,5 @@
 /** The GitHub login, repositories and pull requests. */
+import type { ReviewEffort } from "./models.ts";
 import type { PostVerdict } from "./posting.ts";
 
 /**
@@ -42,11 +43,27 @@ export interface RepoPage {
   recent?: RepoSummary[];
 }
 
+/** A label on a pull request, as GitHub sends it. */
+export interface PullLabel {
+  name: string;
+  /** 6 hex digits, no `#`; empty if GitHub sent none we can use. */
+  color: string;
+  description?: string;
+}
+
 /** An open pull request in the PR list (US-14). */
 export interface PullSummary {
   number: number;
   title: string;
   author: string;
+  /**
+   * The logins GitHub has a *pending* review request for. A reviewer who has
+   * already submitted a review is no longer listed. Team requests are not
+   * resolved to their members, so they are not here.
+   */
+  requestedReviewers: string[];
+  /** The PR's labels, in GitHub's order. */
+  labels: PullLabel[];
   /** ISO time of the last update. */
   updatedAt: string;
   draft: boolean;
@@ -55,7 +72,15 @@ export interface PullSummary {
   /** From the PR itself (the list has no sizes); missing if that read failed. */
   size?: { additions: number; deletions: number; changedFiles: number };
   /** The newest review made in the app for this PR, at whatever head it had. */
-  review?: { reviewKey: string; headSha: string; doneAt?: string; posted?: PostVerdict };
+  review?: {
+    reviewKey: string;
+    headSha: string;
+    doneAt?: string;
+    posted?: PostVerdict;
+    /** What it was reviewed with (US-22), for "run again on another model". */
+    model?: string;
+    effort?: ReviewEffort;
+  };
 }
 
 /** One page of a repository's open PRs, most recently updated first. */

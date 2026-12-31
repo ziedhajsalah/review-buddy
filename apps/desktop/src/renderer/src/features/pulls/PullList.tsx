@@ -3,14 +3,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   GitHubBridge,
   GitHubListError,
+  ModelChoice,
   PullPage,
   PullSummary,
   RepoSummary,
   ReviewJobStatus,
 } from "../../../../shared/ipc/index.ts";
+import { choiceLabel } from "../../../../shared/models/index.ts";
 import { ipcErrorMessage } from "../../lib/ipc-error.ts";
+import { ModelChoiceFields, type Models } from "../../model-choice/index.ts";
 import { PullRow } from "./PullRow.tsx";
-import { pullState } from "./pull-state.ts";
+import { pullOwnership, pullState } from "./pull-state.ts";
 
 type ListState =
   | { kind: "loading" }
@@ -33,6 +36,10 @@ export function PullList({
   bridge,
   repo,
   jobs,
+  viewer,
+  models,
+  override,
+  onOverride,
   onReview,
   onOpenReview,
   onFollow,
@@ -45,13 +52,29 @@ export function PullList({
   bridge: GitHubBridge;
   repo: RepoSummary;
   jobs: ReviewJobStatus[];
+  /** The signed-in GitHub login, to color your own handle and show the "Review requested" badge. */
+  viewer?: string;
+  /** The models reviews can run on, and the default choice (US-22). */
+  models: Models;
+  /**
+   * What the reviews started here run on; empty means the app's default. It
+   * is the app shell's state, so it survives this list being rebuilt.
+   */
+  override: ModelChoice;
+  onOverride: (choice: ModelChoice) => void;
   /** Why no review can run (no usable Claude Code, US-21): Review buttons are off. */
   blocked?: string;
   /**
    * Starts reviews of these PRs (`fresh`: run Claude even if the head has a
-   * saved review); resolves with what went wrong, if anything.
+   * saved review; `choice`: the model and effort for them, instead of the
+   * default); resolves with what went wrong, if anything.
    */
-  onReview: (numbers: number[], follow: boolean, fresh?: boolean) => Promise<string | undefined>;
+  onReview: (
+    numbers: number[],
+    follow: boolean,
+    fresh?: boolean,
+    choice?: ModelChoice,
+  ) => Promise<string | undefined>;
   onOpenReview: (review: {
     reviewKey: string;
     pr: string;
@@ -123,9 +146,14 @@ export function PullList({
   };
 
   const review = async (numbers: number[], follow: boolean, fresh = false) => {
-    setStartError(await onReview(numbers, follow, fresh));
+    setStartError(await onReview(numbers, follow, fresh, override));
     setSelected(new Set());
   };
+
+  const defaultLabel = choiceLabel(models.models, models.choice);
+  // The model list is asked for when this list is first shown (US-22).
+  const { ensure } = models;
+  useEffect(ensure, [ensure]);
 
   const toggle = (n: number) =>
     setSelected((s) => {
@@ -166,6 +194,22 @@ export function PullList({
           {selected.size > 0 ? `Review selected (${selected.size})` : "Review selected"}
         </Button>
       </div>
+      {/* The model and effort the reviews started here run on (US-22). */}
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <span className="text-muted-foreground">Review with</span>
+        <ModelChoiceFields
+          labels={false}
+          models={models.models}
+          value={override}
+          onChange={onOverride}
+          disabled={models.loading}
+          defaultModel={models.choice.model}
+          defaultModelLabel={defaultLabel ? `Default (${defaultLabel})` : "Claude Code's default"}
+          defaultEffortLabel={
+            models.choice.effort ? `Default (${models.choice.effort})` : "Default"
+          }
+        />
+      </div>
       {startError ? (
         <p role="alert" className="mb-3 whitespace-pre-wrap text-sm text-destructive">
           {startError}
@@ -197,9 +241,11 @@ export function PullList({
                 key={pull.number}
                 pull={pull}
                 row={pullState(repo.fullName, pull, jobs)}
+                ownership={pullOwnership(pull, viewer)}
                 selected={selected.has(pull.number)}
                 onToggle={() => toggle(pull.number)}
                 onReview={(fresh) => void review([pull.number], true, fresh)}
+                models={models.models}
                 blocked={blocked}
                 onOpenReview={onOpenReview}
                 onFollow={onFollow}

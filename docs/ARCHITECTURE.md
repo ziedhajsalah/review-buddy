@@ -53,17 +53,30 @@ The structuring prompt's original output format had the agent transcribe diff li
 |---|---|---|
 | `/api/review` | GET | The merged review: `{ meta, pr, prologue, chapters, stats }` (A + B + computed). Chapters' hunks are **resolved** here (real content from B). |
 | `/api/file-content` | GET | Full file for expansion / word-level context (`?path=&side=base\|head`). Source C. |
-| `/api/done` | POST | Reviewer closes the viewer; unblocks the hook (one-way: returns `allow`). |
+| `/api/config` | GET | `{ roundtrip }`: whether the viewer shows "Request changes" and sends the verdict and line comments. |
+| `/api/done` | POST | Reviewer finished: `{ verdict?, summary?, comments?, findings?, viewed? }`, validated (`parseDoneResult`; 400 when malformed). Unblocks the hook: "request changes" → `deny` with the note + comments + the answered findings; otherwise `allow` (the same text in `additionalContext`). `viewed` is the paths the reviewer read, kept for the next round. |
 
 ### Later phases
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/file-viewed` | POST | Persist per-file/chapter viewed state (round-trip). |
-| `/api/feedback` | POST | Submit verdict + annotations; hook returns `deny` + feedback to agent. |
 | `/api/github/*` | — | Open PR, copy branch, CI status, reviewers (via `gh`). |
 | `/api/ai/*` | — | In-context conversational assistant. |
 
-**Round-trip design + spike:** see [`DESIGN-roundtrip.md`](./DESIGN-roundtrip.md). The Phase 2 verdict path is spiked (behind `REVIEW_BUDDY_ROUNDTRIP=1`) by carrying `{ verdict, summary }` on the existing **`POST /api/done`** — the hook returns `deny` + the summary as `permissionDecisionReason` — with **`GET /api/config`** exposing the flag to the client. The richer `/api/feedback` (per-line annotations) and `/api/file-viewed` remain the real Phase 2 build; the design doc is their brief.
+**Round-trip:** see [`DESIGN-roundtrip.md`](./DESIGN-roundtrip.md). The verdict, the note and the line comments ride on **`POST /api/done`** (no separate `/api/feedback`); **`GET /api/config`** tells the client whether round-trip is on (by default; `REVIEW_BUDDY_ROUNDTRIP=0` turns it off). There is no `/api/file-viewed`: viewed marks ride on `/api/done` too (see **Rounds** below), and a reload inside one round is served by localStorage.
+
+## Rounds
+
+After "Request changes" the agent re-submits, and the reviewer sees the same change again. Each submission is served on a **new ephemeral port**, which the browser treats as a new origin with its own empty localStorage — so nothing the viewer stores can survive a re-submit. The state travels instead, through a small file the server keeps per change:
+
+- `apps/plugin/src/server/round-store.ts` — one file per change under `~/.review-buddy/rounds` (`REVIEW_BUDDY_STATE_DIR` overrides the folder), named after a hash of the repo root and the `source` (type + ref), mode `0600`. Rounds untouched for 14 days are swept when a session opens. Nothing here may fail a review: errors go to stderr and the review opens as round 1.
+- `packages/core/src/rounds.ts` — the logic, runtime-neutral: an FNV-1a fingerprint per file of the diff — its hunks plus git's own `index` line, which is the only thing identifying the two versions of a binary file, whose bytes a diff never carries — the comparison with the previous round, and the status of that round's comments (`lines_changed` / `lines_unchanged` — never "fixed": only the reviewer can say a comment was handled). It stores **hashes, not diff text**, so the reference-not-reproduce rule holds across rounds.
+- `session.ts` compares and puts `round` on the `ResolvedReview`; the viewer seeds the viewed marks from `round.viewedPaths` before its screens mount (`packages/viewer/src/lib/rounds.ts`). A file in two chapters counts as viewed only when both were marked.
+- A file the diff describes neither by content nor by an `index` line (a pure mode change) is fingerprinted `UNCOMPARABLE`, which never equals anything — including itself — so it stays in the comparison as changed every round: showing a file again costs a glance, marking a changed one viewed costs the change itself.
+- What the reviewer sees (part 2): a **Round N** badge (Overview header and chapter top bar); a round summary on the Overview (files changed, what became of the last round's comments, findings left out, and from round 4 on a nudge to talk about the approach instead of another round); "N of M changed" on each chapter card; in a chapter, a "Changed since round N" mark on the file card and in the file list, an **Only changed since last round** filter (on by default; not a kept preference), and the last round's comments, read only, each saying "lines changed since" or "lines not changed" — a click opens the file here, or in the first chapter that has it, since the agent may have regrouped its chapters (`components/Round.tsx`, `lib/rounds.ts`).
+- No repeats: the ids of findings the reviewer dismissed are kept across the chain (`nextRoundState` unions them), and `applyRound` in `session.ts` drops those findings from the next round's review (`withoutDismissed`); `round.hiddenFindings` says how many. A finding id is a hash of path and title, so the same finding raised again has the same id.
+- A worktree review has no ref, so every worktree review of one repo shares one round file. A worktree diff that shares no path with the stored round is treated as another change and starts at round 1 (`sharesAnyPath`); a PR or branch review keeps its chain whatever its paths.
+- One review, one verdict: `/api/done` refuses a second submission with 409, so a second tab cannot rewrite the round the first one stored.
+- The chain ends on approval (the state file is deleted) and so does every chain that has nowhere to go: with round-trip off, in standalone detached mode, and in the desktop app (which keeps reviews per PR head and has no agent loop), `round` is absent.
 
 ## Hook design
 
@@ -71,8 +84,8 @@ The structuring prompt's original output format had the agent transcribe diff li
 - The hook command receives the tool call on stdin: `{ tool_name, tool_input: <review JSON>, cwd, session_id, transcript_path, permission_mode }`.
 - **The hook re-captures the diff (source B) — and must capture the SAME one the agent reviewed.** It never sees `/review`'s arguments, so the agent's payload carries a `source`: `worktree` (default → `git diff HEAD`), `pr` → `gh pr diff <ref>`, or `branch` → `git diff <ref>`. Without this a PR review would re-run the local `git diff HEAD` (usually empty, since the PR branch isn't checked out) and the viewer would render zero hunks. See `localGitSource` in `packages/core/src/node/local-source.ts` (an implementation of the `ReviewDataSource` interface, `packages/core/src/source.ts`).
 - It reads files on demand (C), starts the server, opens the browser, and **blocks** until `/api/done` (long timeout, e.g. `345600`).
-- **Phase 1 return:** `{ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } }` (the review was informational; let the agent proceed).
-- **Later (round-trip):** return `permissionDecision: "deny"` with the human's annotations as `permissionDecisionReason`, so the agent acts on the feedback.
+- **Done / approve:** `{ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } }`, with the reviewer's comments (and resolution notes) in `additionalContext` — an `allow` reason only reaches the debug log.
+- **Request changes:** `permissionDecision: "deny"` with the reviewer's note and line comments as `permissionDecisionReason` (shown to Claude), so the agent acts on the feedback and re-submits. A hook `deny` is honored in `bypassPermissions` mode too (checked with Claude Code 2.1.312).
 
 Why `PreToolUse` over `PermissionRequest`: `PreToolUse` always fires; `PermissionRequest` is skipped when the tool is auto-allowed by a permission rule. Both can block and modify input, but for a guaranteed gate `PreToolUse` is safer.
 
@@ -91,7 +104,10 @@ Define the `submit_review` MCP tool's `inputSchema` = `packages/core/schemas/rev
 
 ## Client-side state (source D)
 
-Display settings (theme, layout, granularity, wrap, line numbers, backgrounds, minimize) and — in the persistence phase — viewed flags live in the browser (cookies/localStorage), because the server runs on an ephemeral port per review (Plannotator pattern).
+Display settings (color mode + a light and a dark syntax theme, code font / size / ligatures, layout, granularity, wrap, line numbers, backgrounds, minimize) and — in the persistence phase — viewed flags live in the browser (cookies/localStorage), because the server runs on an ephemeral port per review (Plannotator pattern).
+
+- **Syntax themes** come from `@pierre/diffs` (every Shiki bundled theme + its Pierre themes; catalog in `packages/viewer/src/appearance.ts`, GitHub by default). While the worker pool is working it highlights with the POOL's theme, not the card's, so `useDisplaySettings` sends the pair to the pool (`setRenderOptions`) and the pool is created on the saved pair, so there is no flash of the default.
+- **Code fonts** are self-hosted like the design's faces (`VIEWER_CSP` is `font-src 'self'`): latin `woff2` in `packages/viewer/src/fonts/`, declared in `theme.css`; a face is downloaded only when picked. The choice is applied as `--diffs-font-family` / `--diffs-font-size` / `--diffs-line-height` / `--diffs-font-features` on the diff pane, which inherit into the diff shadow DOM; the UI's `--font-mono` is left alone. Ligatures default off, so `!==` reads as the characters it is.
 
 ## Performance (large PRs)
 

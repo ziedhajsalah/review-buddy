@@ -12,14 +12,156 @@ var __export = (target, all) => {
 };
 
 // src/cli/index.ts
-import { readFileSync as readFileSync2 } from "fs";
+import { readFileSync as readFileSync3 } from "fs";
 
 // ../../packages/core/src/messages.ts
-function requestChangesMessage(summary) {
-  const note = typeof summary === "string" ? summary.trim() : "";
-  return note ? `Reviewer requested changes:
+var FINDING_SEVERITIES = ["important", "nit", "pre_existing"];
+function describeLines(r) {
+  if (r.startLine === undefined)
+    return `line ${r.line} (${r.side})`;
+  const startSide = r.startSide ?? r.side;
+  if (startSide === r.side)
+    return `lines ${r.startLine}-${r.line} (${r.side})`;
+  return `lines ${r.startLine} (${startSide}) to ${r.line} (${r.side})`;
+}
+function commentToMarkdown(c) {
+  return `- \`${c.path}\` ${describeLines(c)}: ${c.body.trim().replace(/\n/g, `
+  `)}`;
+}
+var MAX_FEEDBACK_CHARS = 6000;
+var MAX_SUMMARY_CHARS = 2000;
+var MAX_COMMENT_CHARS = 1000;
+var MAX_REASON_CHARS = 300;
+var SEPARATOR = `
 
-${note}` : "Reviewer requested changes (no details provided) \u2014 re-examine the flagged chapters.";
+`;
+var cut = (text, max) => text.length <= max ? text : `${text.slice(0, max).trimEnd()} \u2026 (cut)`;
+function commentsBlock(comments, budget) {
+  const sorted = [...comments].sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
+  const lines = [
+    `${comments.length} line comment${comments.length === 1 ? "" : "s"} ` + `("new" is a line of the changed version, "old" a line of the base version):`
+  ];
+  let used = lines[0].length;
+  for (const c of sorted) {
+    const item = commentToMarkdown({ ...c, body: cut(c.body.trim(), MAX_COMMENT_CHARS) });
+    if (used + item.length + 1 > budget)
+      break;
+    lines.push(item);
+    used += item.length + 1;
+  }
+  const omitted = sorted.length - (lines.length - 1);
+  if (omitted > 0) {
+    lines.push(`\u2026and ${omitted} more not shown: the feedback was too long for one message.`);
+  }
+  return lines.join(`
+`);
+}
+function answeredFindings(findings, answers) {
+  if (!findings?.length || !answers?.length)
+    return [];
+  const byId = new Map(findings.map((f) => [f.id, f]));
+  const seen = new Set;
+  const out = [];
+  for (const a of answers) {
+    const f = byId.get(a.id);
+    if (!f || seen.has(a.id))
+      continue;
+    seen.add(a.id);
+    const reason = a.reason?.trim();
+    out.push({
+      path: f.path,
+      line: f.line,
+      start_line: f.start_line,
+      side: f.side,
+      severity: f.severity,
+      title: f.title,
+      decision: a.decision,
+      ...reason ? { reason } : {}
+    });
+  }
+  return out.sort((a, b) => FINDING_SEVERITIES.indexOf(a.severity) - FINDING_SEVERITIES.indexOf(b.severity) || a.path.localeCompare(b.path) || a.line - b.line);
+}
+function findingToMarkdown(f) {
+  const where = describeLines({ side: f.side, line: f.line, startLine: f.start_line });
+  const reason = f.reason ? ` \u2014 "${cut(f.reason, MAX_REASON_CHARS)}"` : "";
+  return `- \`${f.path}\` ${where}: ${f.title}${reason}`;
+}
+function findingsBlock(findings, budget) {
+  const groups = [
+    { decision: "fix", head: "Findings to fix:" },
+    {
+      decision: "dismiss",
+      head: "Dismissed by the reviewer (do not raise these again):"
+    }
+  ];
+  const lines = [];
+  let used = 0;
+  let omitted = 0;
+  for (const group of groups) {
+    const items = findings.filter((f) => f.decision === group.decision).map(findingToMarkdown);
+    if (items.length === 0)
+      continue;
+    const start = lines.length;
+    let kept = 0;
+    lines.push(group.head);
+    used += group.head.length + 1;
+    for (const item of items) {
+      if (used + item.length + 1 > budget) {
+        omitted++;
+        continue;
+      }
+      lines.push(item);
+      used += item.length + 1;
+      kept++;
+    }
+    if (kept === 0) {
+      lines.length = start;
+      used -= group.head.length + 1;
+    }
+  }
+  if (lines.length === 0)
+    return;
+  if (omitted > 0) {
+    lines.push(`\u2026and ${omitted} more answered, not shown: the feedback was too long.`);
+  }
+  return lines.join(`
+`);
+}
+function feedback(head, comments, findings) {
+  const parts = [head];
+  let left = MAX_FEEDBACK_CHARS - head.length;
+  const reserved = findings.length > 0 ? Math.floor(left / 3) : 0;
+  if (comments.length > 0) {
+    left -= SEPARATOR.length;
+    const block = commentsBlock(comments, left - reserved);
+    parts.push(block);
+    left -= block.length;
+  }
+  if (findings.length > 0 && left > SEPARATOR.length) {
+    const block = findingsBlock(findings, left - SEPARATOR.length);
+    if (block)
+      parts.push(block);
+  }
+  return parts.join(SEPARATOR);
+}
+var noteOf = (summary) => cut(summary?.trim() ?? "", MAX_SUMMARY_CHARS);
+function requestChangesMessage(summary, comments = [], findings = []) {
+  const note = noteOf(summary);
+  if (!note && comments.length === 0 && findings.length === 0) {
+    return "Reviewer requested changes (no details provided) \u2014 re-examine the flagged chapters.";
+  }
+  return feedback(note ? `Reviewer requested changes:
+
+${note}` : "Reviewer requested changes.", comments, findings);
+}
+function approvalMessage(summary, comments = [], findings = []) {
+  const note = noteOf(summary);
+  if (!note && comments.length === 0 && findings.length === 0)
+    return;
+  const head = note ? `Reviewer approved, with a note:
+
+${note}` : comments.length > 0 ? "Reviewer approved, with comments." : "Reviewer approved, and answered the findings.";
+  return feedback(head, comments, findings);
 }
 var MAX_RESOLUTION_NOTES = 10;
 function resolutionNotesMessage(warnings) {
@@ -37,6 +179,12 @@ function resolutionNotesMessage(warnings) {
   lines.push("If you submit this diff again, correct the file paths and hunk anchors " + "(`old_start` / `new_start` from the `@@` headers).");
   return lines.join(`
 `);
+}
+function joinMessages(...parts) {
+  const present = parts.filter((p) => !!p);
+  return present.length > 0 ? present.join(`
+
+`) : undefined;
 }
 
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/classic/external.js
@@ -14315,14 +14463,22 @@ function date4(params) {
 
 // ../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/v4/classic/external.js
 config(en_default());
+// ../../packages/core/src/types.ts
+var MAX_FINDING_REASON = 2000;
+
 // ../../packages/core/src/validate.ts
 var KeyChange = exports_external.object({ headline: exports_external.string(), detail: exports_external.string() });
 var ReviewFocus = exports_external.object({ summary: exports_external.string(), file: exports_external.string() });
+var OpenQuestion = exports_external.object({
+  question: exports_external.string().trim().min(1, "must not be empty"),
+  context: exports_external.string().optional()
+});
 var Prologue = exports_external.object({
   why: exports_external.string(),
   what: exports_external.string(),
   key_changes: exports_external.array(KeyChange),
-  review_focus: ReviewFocus
+  review_focus: ReviewFocus,
+  open_questions: exports_external.array(OpenQuestion).max(3).optional()
 });
 var Hunk = exports_external.object({ old_start: exports_external.number(), new_start: exports_external.number() });
 var AgentFile = exports_external.object({
@@ -14350,32 +14506,100 @@ var Source = exports_external.object({
     });
   }
 });
+var VerificationCheck = exports_external.object({
+  command: exports_external.string().trim().min(1, "must not be empty").max(500),
+  status: exports_external.enum(["passed", "failed", "not_run"]),
+  summary: exports_external.string().max(200, "one short line (at most 200 characters)").optional()
+});
+var Verification = exports_external.object({
+  checks: exports_external.array(VerificationCheck).max(20).optional(),
+  not_covered: exports_external.string().max(5000).optional()
+});
+var Finding = exports_external.object({
+  path: exports_external.string().trim().min(1, "must not be empty").max(4096),
+  line: exports_external.number().int().min(1),
+  start_line: exports_external.number().int().min(1).optional(),
+  side: exports_external.enum(["old", "new"]).optional(),
+  severity: exports_external.enum(["important", "nit", "pre_existing"]),
+  title: exports_external.string().trim().min(1, "must not be empty").max(200, "one line (at most 200 characters)"),
+  body: exports_external.string().max(1000).optional(),
+  source: exports_external.string().max(100).optional()
+}).superRefine((f, ctx) => {
+  if (f.start_line !== undefined && f.start_line > f.line) {
+    ctx.addIssue({
+      code: exports_external.ZodIssueCode.custom,
+      path: ["start_line"],
+      message: "start_line must not be after line"
+    });
+  }
+});
 var AgentReviewSchema = exports_external.object({
   prologue: Prologue,
   chapters: exports_external.array(Chapter).min(1).max(500),
-  source: Source.optional()
+  source: Source.optional(),
+  verification: Verification.optional(),
+  findings: exports_external.array(Finding).max(50).optional()
 });
+var describeIssues = (error51) => error51.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
 function validateAgentReview(agent) {
   const parsed = AgentReviewSchema.safeParse(agent);
   if (parsed.success)
     return null;
-  return parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+  return describeIssues(parsed.error);
+}
+var CommentSide = exports_external.enum(["old", "new"]);
+var LineNumber = exports_external.number().int().min(1);
+var ReviewCommentSchema = exports_external.object({
+  chapterIndex: exports_external.number().int().min(1),
+  path: exports_external.string().min(1).max(4096),
+  side: CommentSide,
+  line: LineNumber,
+  startSide: CommentSide.optional(),
+  startLine: LineNumber.optional(),
+  body: exports_external.string().max(50000)
+});
+var FindingAnswerSchema = exports_external.object({
+  id: exports_external.string().min(1).max(100),
+  decision: exports_external.enum(["fix", "dismiss"]),
+  reason: exports_external.string().max(MAX_FINDING_REASON).optional()
+});
+var DoneResultSchema = exports_external.object({
+  verdict: exports_external.enum(["approve", "request_changes"]).optional(),
+  summary: exports_external.string().max(50000).optional(),
+  comments: exports_external.array(ReviewCommentSchema).max(2000).optional(),
+  findings: exports_external.array(FindingAnswerSchema).max(50).optional(),
+  viewed: exports_external.array(exports_external.string().max(1024)).max(2000).optional()
+});
+function parseDoneResult(body) {
+  const parsed = DoneResultSchema.safeParse(body);
+  if (parsed.success)
+    return { ok: true, value: parsed.data };
+  return { ok: false, error: describeIssues(parsed.error) };
 }
 
 // src/runtime/config.ts
+import { homedir } from "os";
+import { join } from "path";
 var config2 = {
   base: () => process.env.REVIEW_BUDDY_BASE,
   model: () => process.env.REVIEW_BUDDY_MODEL ?? "claude",
-  roundtrip: () => !!process.env.REVIEW_BUDDY_ROUNDTRIP,
+  roundtrip: (env = process.env) => {
+    const value = env.REVIEW_BUDDY_ROUNDTRIP?.trim().toLowerCase();
+    return !(value && ["0", "false", "off", "no"].includes(value));
+  },
+  roundsDir: (env = process.env) => {
+    const base = env.REVIEW_BUDDY_STATE_DIR?.trim();
+    return base ? join(base, "rounds") : join(homedir(), ".review-buddy", "rounds");
+  },
   noOpen: () => !!process.env.REVIEW_BUDDY_NO_OPEN,
   cwd: () => process.env.REVIEW_BUDDY_CWD
 };
 // src/runtime/plugin-root.ts
 import { existsSync } from "fs";
-import { dirname, join } from "path";
+import { dirname, join as join2 } from "path";
 function pluginRoot() {
   let dir = import.meta.dir;
-  while (!existsSync(join(dir, ".claude-plugin", "plugin.json"))) {
+  while (!existsSync(join2(dir, ".claude-plugin", "plugin.json"))) {
     const up = dirname(dir);
     if (up === dir)
       return null;
@@ -14385,7 +14609,7 @@ function pluginRoot() {
 }
 // src/server/session.ts
 import { existsSync as existsSync4 } from "fs";
-import { join as join4 } from "path";
+import { join as join6 } from "path";
 
 // ../../packages/core/src/meta.ts
 function buildMeta({ generatedBy }) {
@@ -14400,8 +14624,88 @@ function buildMeta({ generatedBy }) {
 // ../../packages/core/src/node/git.ts
 import { execFile, execFileSync } from "child_process";
 import { existsSync as existsSync2, readFileSync, realpathSync } from "fs";
-import { join as join2, sep } from "path";
+import { join as join3, sep } from "path";
 import { promisify } from "util";
+
+// ../../packages/core/src/checks.ts
+var FAILED = new Set([
+  "failure",
+  "error",
+  "timed_out",
+  "cancelled",
+  "action_required",
+  "startup_failure",
+  "stale"
+]);
+var PASSED = new Set(["success"]);
+var SKIPPED = new Set(["skipped", "neutral"]);
+function ciCheckStatus(status, conclusion) {
+  const c = typeof conclusion === "string" ? conclusion.toLowerCase() : "";
+  if (PASSED.has(c))
+    return "passed";
+  if (FAILED.has(c))
+    return "failed";
+  if (SKIPPED.has(c))
+    return "skipped";
+  const s = typeof status === "string" ? status.toLowerCase() : "";
+  if (s === "completed" && c)
+    return "skipped";
+  return "pending";
+}
+function safeUrl(url2) {
+  if (typeof url2 !== "string")
+    return;
+  return /^https:\/\/[^\s/?#]+[^\s]*$/i.test(url2) ? url2 : undefined;
+}
+var str = (v) => typeof v === "string" ? v.trim() : "";
+var ORDER = { failed: 0, pending: 1, passed: 2, skipped: 3 };
+function sortCiChecks(checks3) {
+  return [...checks3].sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name));
+}
+function checksFromRollup(rollup) {
+  if (!Array.isArray(rollup))
+    return;
+  const checks3 = [];
+  for (const item of rollup) {
+    if (!item || typeof item !== "object")
+      continue;
+    const r = item;
+    if (r.__typename === "StatusContext" || "context" in r && "state" in r) {
+      const name = str(r.context);
+      if (!name)
+        continue;
+      checks3.push({ name, status: ciCheckStatus("", r.state), url: safeUrl(r.targetUrl) });
+    } else {
+      const name = str(r.name);
+      if (!name)
+        continue;
+      const workflow = str(r.workflowName);
+      checks3.push({
+        name: workflow && workflow !== name ? `${workflow} / ${name}` : name,
+        status: ciCheckStatus(r.status, r.conclusion),
+        url: safeUrl(r.detailsUrl)
+      });
+    }
+  }
+  return finish(checks3);
+}
+function finish(checks3) {
+  if (checks3.length === 0)
+    return;
+  return sortCiChecks(checks3).map((c) => c.url ? c : { name: c.name, status: c.status });
+}
+function ciSummary(checks3) {
+  const count = (s) => checks3.filter((c) => c.status === s).length;
+  return ["failed", "pending", "passed", "skipped"].map((s) => [count(s), s]).filter(([n]) => n > 0).map(([n, s]) => `${n} ${s}`).join(", ");
+}
+function ciMetadata(checks3, incomplete = false) {
+  if (!checks3 || checks3.length === 0)
+    return {};
+  const summary = ciSummary(checks3);
+  return incomplete ? { checks: checks3, ciStatus: `${summary} (incomplete)`, checksIncomplete: true } : { checks: checks3, ciStatus: summary };
+}
+
+// ../../packages/core/src/node/git.ts
 var EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 var MAX_BUFFER = 1024 * 1024 * 128;
 var execFileAsync = promisify(execFile);
@@ -14485,11 +14789,17 @@ function capturePr(cwd, base, ref) {
     assertPrRef(ref);
     ghArgs.push(ref);
   }
-  ghArgs.push("--json", "title,body,author,createdAt,baseRefName,headRefName,url,headRefOid");
+  ghArgs.push("--json", "title,body,author,createdAt,baseRefName,headRefName,url,headRefOid,statusCheckRollup");
   const ghJson = run("gh", cwd, ghArgs, true).trim();
   if (ghJson.startsWith("{")) {
     try {
       const pr = JSON.parse(ghJson);
+      let checks3 = checksFromRollup(pr.statusCheckRollup);
+      if (checks3 && !ref) {
+        const local = git(cwd, ["rev-parse", "HEAD"], true).trim();
+        if (!pr.headRefOid || local !== pr.headRefOid)
+          checks3 = undefined;
+      }
       return {
         title: pr.title ?? branch,
         description: pr.body ?? "",
@@ -14498,7 +14808,8 @@ function capturePr(cwd, base, ref) {
         base: pr.baseRefName ?? base,
         head: pr.headRefName ?? branch,
         url: pr.url,
-        headRefOid: pr.headRefOid
+        headRefOid: pr.headRefOid,
+        ...ciMetadata(checks3)
       };
     } catch {}
   }
@@ -14549,7 +14860,7 @@ function fileContent(cwd, path, side, baseRef, headRef) {
     }
     if (headRef === null)
       return "";
-    const abs = join2(cwd, path);
+    const abs = join3(cwd, path);
     if (!existsSync2(abs))
       return "";
     let real;
@@ -14569,6 +14880,16 @@ function fileContent(cwd, path, side, baseRef, headRef) {
     return "";
   assertSafeRef(ref);
   return git(cwd, ["show", `${ref}:${path}`], true);
+}
+function repoToplevel(cwd) {
+  if (!existsSync2(cwd))
+    return null;
+  try {
+    const out = git(cwd, ["rev-parse", "--show-toplevel"]).trim();
+    return out || null;
+  } catch {
+    return null;
+  }
 }
 
 // ../../packages/core/src/node/local-source.ts
@@ -14692,6 +15013,8 @@ function parseDiff(raw) {
       file2.path = unquotePath(line.slice("copy to ".length));
     } else if (line.startsWith("Binary files ") || line.startsWith("GIT binary patch")) {
       file2.binary = true;
+    } else if (line.startsWith("index ")) {
+      file2.index = line.slice("index ".length).trim();
     } else if (line.startsWith("--- ")) {
       const p = headerPath(line.slice(4));
       if (p !== "/dev/null" && !file2.oldPath)
@@ -14814,6 +15137,137 @@ function isNoiseFile(path) {
   if (NOISE_FILENAMES.has(basename))
     return true;
   return NOISE_EXTENSIONS.some((ext) => basename.endsWith(ext));
+}
+
+// ../../packages/core/src/moves.ts
+var MIN_LINES = 3;
+var MIN_CHARS = 40;
+var MAX_CANDIDATES = 200;
+var MAX_CHANGED_LINES = 1e5;
+function collectRuns(files) {
+  const removed = [];
+  const added = [];
+  let group = 0;
+  for (const file2 of files) {
+    if (file2.binary || isNoiseFile(file2.path))
+      continue;
+    for (const hunk of file2.hunks) {
+      let oldNo = hunk.oldStart;
+      let newNo = hunk.newStart;
+      let del = null;
+      let add = null;
+      for (const line of hunk.lines) {
+        const sign = line[0];
+        if (sign === "\\")
+          continue;
+        if (sign === "-" || sign === "+") {
+          if (!del && !add)
+            group++;
+          const raw = line.slice(1);
+          const entry = { raw, key: raw.trim() };
+          if (sign === "-") {
+            if (!del) {
+              del = { path: file2.path, group, lines: [] };
+              removed.push(del);
+            }
+            del.lines.push({ no: oldNo++, ...entry });
+          } else {
+            if (!add) {
+              add = { path: file2.path, group, lines: [] };
+              added.push(add);
+            }
+            add.lines.push({ no: newNo++, ...entry });
+          }
+        } else {
+          del = null;
+          add = null;
+          oldNo++;
+          newNo++;
+        }
+      }
+    }
+  }
+  return { removed, added };
+}
+function significant(lines, from, length) {
+  let withText = 0;
+  let chars = 0;
+  for (let i = from;i < from + length; i++) {
+    const key = lines[i].key;
+    if (key === "")
+      continue;
+    withText++;
+    chars += key.length;
+  }
+  return withText >= MIN_LINES && chars >= MIN_CHARS;
+}
+function detectMoves(files) {
+  const { removed, added } = collectRuns(files);
+  const changed = removed.reduce((n, r) => n + r.lines.length, 0) + added.reduce((n, r) => n + r.lines.length, 0);
+  if (removed.length === 0 || added.length === 0 || changed > MAX_CHANGED_LINES)
+    return [];
+  const places = new Map;
+  removed.forEach((run2, r) => {
+    run2.lines.forEach((line, p) => {
+      if (line.key === "")
+        return;
+      const list = places.get(line.key);
+      if (list)
+        list.push([r, p]);
+      else
+        places.set(line.key, [[r, p]]);
+    });
+  });
+  const taken = new Set;
+  const isTaken = (r, p, length) => {
+    for (let i = 0;i < length; i++)
+      if (taken.has(`${r}:${p + i}`))
+        return true;
+    return false;
+  };
+  const moves = [];
+  for (const run2 of added) {
+    let i = 0;
+    while (i < run2.lines.length) {
+      const candidates = run2.lines[i].key === "" ? undefined : places.get(run2.lines[i].key);
+      let best = null;
+      for (const [r, p] of candidates?.slice(0, MAX_CANDIDATES) ?? []) {
+        const source2 = removed[r];
+        if (source2.group === run2.group)
+          continue;
+        let length = 0;
+        while (i + length < run2.lines.length && p + length < source2.lines.length && run2.lines[i + length].key === source2.lines[p + length].key) {
+          length++;
+        }
+        while (length > 0 && run2.lines[i + length - 1].key === "")
+          length--;
+        if (best && length < best.length)
+          continue;
+        const free = !isTaken(r, p, length);
+        if (!best || length > best.length || free && !best.free)
+          best = { r, p, length, free };
+      }
+      if (!best || !significant(run2.lines, i, best.length)) {
+        i++;
+        continue;
+      }
+      const source = removed[best.r];
+      let whitespaceChanged = false;
+      for (let k = 0;k < best.length; k++) {
+        if (run2.lines[i + k].raw !== source.lines[best.p + k].raw)
+          whitespaceChanged = true;
+        taken.add(`${best.r}:${best.p + k}`);
+      }
+      moves.push({
+        kind: best.free ? "moved" : "copied",
+        from: { path: source.path, start: source.lines[best.p].no, lines: best.length },
+        to: { path: run2.path, start: run2.lines[i].no, lines: best.length },
+        whitespaceChanged
+      });
+      i += best.length;
+    }
+  }
+  return moves;
 }
 
 // ../../packages/core/src/resolve.ts
@@ -14975,10 +15429,80 @@ function resolveReview(agent, rawDiff, meta3, pr) {
     deletions: parsedFiles.reduce((n, f) => n + f.deletions, 0),
     filesChanged: parsedFiles.length
   };
+  const findings = resolveFindings(agent.findings ?? [], chapters, (path) => byPath.get(normalizePath(path)));
+  const moves = resolveMoves(detectMoves(parsedFiles), chapters);
   return {
-    review: { meta: meta3, pr, prologue: agent.prologue, stats, chapters, warnings },
+    review: {
+      meta: meta3,
+      pr,
+      prologue: agent.prologue,
+      stats,
+      chapters,
+      ...agent.verification ? { verification: agent.verification } : {},
+      ...findings.length > 0 ? { findings } : {},
+      ...moves.length > 0 ? { moves } : {},
+      warnings
+    },
     warnings
   };
+}
+function shortHash(text) {
+  let h = 2166136261;
+  for (let i = 0;i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+function hunkCovers(h, side, line) {
+  const [start, count] = side === "new" ? [h.new_start, h.new_lines] : [h.old_start, h.old_lines];
+  return count > 0 && line >= start && line < start + count;
+}
+function resolveMoves(detected, chapters) {
+  const chapterOf = (end, side) => chapters.find((ch) => ch.files.some((f) => f.path === end.path && f.hunks.some((h) => hunkCovers(h, side, end.start))))?.index;
+  const moves = [];
+  for (const m of detected) {
+    const from = chapterOf(m.from, "old");
+    const to = chapterOf(m.to, "new");
+    if (from === undefined || to === undefined)
+      continue;
+    moves.push({
+      id: `m${moves.length + 1}`,
+      kind: m.kind,
+      from: { ...m.from, chapterIndex: from },
+      to: { ...m.to, chapterIndex: to },
+      ...m.whitespaceChanged ? { whitespaceChanged: true } : {}
+    });
+  }
+  return moves;
+}
+function resolveFindings(agentFindings, chapters, exactFile) {
+  const seen = new Map;
+  return agentFindings.map((f) => {
+    const side = f.side ?? "new";
+    const parsed = exactFile(f.path);
+    const path = parsed ? parsed.path : normalizePath(f.path);
+    const withFile = parsed ? chapters.filter((ch) => ch.files.some((cf) => cf.path === parsed.path)) : [];
+    const covering = withFile.find((ch) => ch.files.some((cf) => cf.path === parsed?.path && cf.hunks.some((h) => hunkCovers(h, side, f.line))));
+    const chapter = covering ?? withFile[0];
+    const base = `f-${shortHash(`${path}
+${f.title.trim()}`)}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return {
+      id: n === 1 ? base : `${base}-${n}`,
+      path,
+      line: f.line,
+      ...f.start_line !== undefined && f.start_line < f.line ? { start_line: f.start_line } : {},
+      side,
+      severity: f.severity,
+      title: f.title.trim(),
+      ...f.body ? { body: f.body } : {},
+      ...f.source ? { source: f.source } : {},
+      ...chapter ? { chapterIndex: chapter.index } : {},
+      ...chapter && !covering ? { outsideDiff: true } : {}
+    };
+  });
 }
 function allowedPaths(review) {
   const paths = new Set;
@@ -15036,7 +15560,6 @@ var json2 = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 
 // src/server/api.ts
-var MAX_DONE_BODY = 256 * 1024;
 async function handleApi(req, url2, ctx) {
   const { pathname } = url2;
   if (pathname === "/api/review") {
@@ -15058,17 +15581,47 @@ async function handleApi(req, url2, ctx) {
     return json2({ path, side, language: languageOf(path), content });
   }
   if (pathname === "/api/done" && req.method === "POST") {
+    return ctx.done(req);
+  }
+  return null;
+}
+
+// src/server/done.ts
+var MAX_DONE_BODY = 256 * 1024;
+function doneHandler({ review, record: record2, finish: finish2 }) {
+  let finished = false;
+  return async (req) => {
+    if (finished)
+      return json2({ error: "this review was already submitted" }, 409);
     const len = Number(req.headers.get("content-length") ?? "0");
     if (len > MAX_DONE_BODY)
       return json2({ error: "body too large" }, 413);
-    let body = {};
+    const text = await req.text();
+    let raw = {};
+    if (text.trim() !== "") {
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        return json2({ error: "body is not valid JSON" }, 400);
+      }
+    }
+    const parsed = parseDoneResult(raw);
+    if (!parsed.ok)
+      return json2({ error: parsed.error }, 400);
+    finished = true;
+    const answered = answeredFindings(review.findings, parsed.value.findings);
+    const result = {
+      ...parsed.value,
+      ...answered.length > 0 ? { answered } : {}
+    };
     try {
-      body = await req.json();
-    } catch {}
-    setTimeout(() => ctx.onDone(body), 50);
+      record2?.(result);
+    } catch (e) {
+      console.error(`[review-buddy] could not record this round (${String(e)}).`);
+    }
+    setTimeout(() => finish2(result), 50);
     return json2({ ok: true });
-  }
-  return null;
+  };
 }
 
 // src/server/guard.ts
@@ -15094,7 +15647,7 @@ function refuse(req, url2, token) {
 
 // src/server/static-files.ts
 import { existsSync as existsSync3 } from "fs";
-import { join as join3 } from "path";
+import { join as join4 } from "path";
 
 // src/server/placeholder.ts
 function placeholderHtml() {
@@ -15166,10 +15719,10 @@ function serveStatic(pathname, uiDir) {
     }
     const rel = pathname === "/" ? "index.html" : decoded.replace(/^\/+/, "");
     const safe = !rel.split("/").includes("..") && isInside(uiDir, rel);
-    const file2 = join3(uiDir, rel);
+    const file2 = join4(uiDir, rel);
     if (safe && existsSync3(file2))
       return withViewerHeaders(new Response(Bun.file(file2)));
-    const index = join3(uiDir, "index.html");
+    const index = join4(uiDir, "index.html");
     if (existsSync3(index))
       return withViewerHeaders(new Response(Bun.file(index)));
   }
@@ -15192,7 +15745,11 @@ function startServer(ctx) {
   const done = new Promise((res) => {
     resolveDone = res;
   });
-  const api2 = { ...ctx, allowed: allowedPaths(ctx.review), onDone: resolveDone };
+  const api2 = {
+    ...ctx,
+    allowed: allowedPaths(ctx.review),
+    done: doneHandler({ review: ctx.review, record: ctx.onDone, finish: resolveDone })
+  };
   const token = crypto.randomUUID();
   const server = Bun.serve({
     port: 0,
@@ -15217,13 +15774,307 @@ function startServer(ctx) {
   };
 }
 
+// ../../packages/core/src/rounds.ts
+var UNCOMPARABLE = "uncomparable";
+function fnv1a(text) {
+  let hash2 = 2166136261;
+  for (let i = 0;i < text.length; i++) {
+    hash2 ^= text.charCodeAt(i);
+    hash2 = Math.imul(hash2, 16777619);
+  }
+  return (hash2 >>> 0).toString(16).padStart(8, "0");
+}
+function fileFingerprints(files) {
+  const out = {};
+  for (const file2 of files) {
+    if (file2.hunks.length === 0 && !file2.index) {
+      out[file2.path] = UNCOMPARABLE;
+      continue;
+    }
+    const parts = [file2.changeType, file2.oldPath ?? "", file2.binary ? "bin" : "", file2.index ?? ""];
+    for (const hunk of file2.hunks)
+      parts.push(hunk.header, ...hunk.lines);
+    out[file2.path] = fnv1a(parts.join(`
+`));
+  }
+  return out;
+}
+function compareRounds(previous, current) {
+  const out = {};
+  for (const [path, hash2] of Object.entries(current)) {
+    const before = previous?.[path];
+    if (before === undefined) {
+      out[path] = "new";
+      continue;
+    }
+    const comparable = hash2 !== UNCOMPARABLE && before !== UNCOMPARABLE;
+    out[path] = comparable && before === hash2 ? "unchanged" : "changed";
+  }
+  return out;
+}
+function commentStatus(comment, changes) {
+  return changes[comment.path] === "unchanged" ? "lines_unchanged" : "lines_changed";
+}
+function roundInfo(previous, current) {
+  if (!previous)
+    return;
+  const changes = compareRounds(previous.files, current);
+  const previousComments = previous.comments.map((c) => ({
+    ...c,
+    status: commentStatus(c, changes)
+  }));
+  return {
+    number: previous.round + 1,
+    changedPaths: Object.keys(changes).filter((p) => changes[p] !== "unchanged"),
+    viewedPaths: previous.viewed.filter((p) => changes[p] === "unchanged"),
+    previousComments
+  };
+}
+function sharesAnyPath(previous, current) {
+  return Object.keys(current).some((path) => Object.hasOwn(previous.files, path));
+}
+function findingIdentities(findings, files) {
+  const content = new Map;
+  for (const file2 of files) {
+    const sides = { old: new Map, new: new Map };
+    for (const hunk of file2.hunks) {
+      let oldLine = hunk.oldStart;
+      let newLine = hunk.newStart;
+      for (const line of hunk.lines) {
+        if (line[0] === " " || line[0] === "-")
+          sides.old.set(oldLine++, line.slice(1));
+        if (line[0] === " " || line[0] === "+")
+          sides.new.set(newLine++, line.slice(1));
+      }
+    }
+    content.set(file2.path, sides);
+  }
+  const identities = [];
+  for (const finding of findings ?? []) {
+    const lines = content.get(finding.path)?.[finding.side];
+    const code = [];
+    const start = finding.start_line ?? finding.line;
+    for (let line = start;line <= finding.line; line++) {
+      const text = lines?.get(line);
+      if (text === undefined)
+        break;
+      code.push(text);
+    }
+    if (code.length !== finding.line - start + 1)
+      continue;
+    identities.push({
+      id: finding.id,
+      key: JSON.stringify([finding.path, finding.title, finding.side, fnv1a(code.join(`
+`))])
+    });
+  }
+  return identities;
+}
+function rememberFindings(identities, dismissed, previous = []) {
+  const memory = new Map(previous.map((f) => [f.key, { ...f }]));
+  const seen = new Set;
+  const ids = new Set(dismissed);
+  for (const { id, key } of identities) {
+    const before = memory.get(key);
+    memory.set(key, {
+      key,
+      dismissed: (before?.dismissed ?? false) || ids.has(id),
+      ambiguous: (before?.ambiguous ?? false) || seen.has(key)
+    });
+    seen.add(key);
+  }
+  return [...memory.values()];
+}
+function withoutDismissed(findings, identities, previous) {
+  const all = findings ?? [];
+  const memory = new Map(rememberFindings(identities, [], previous).map((f) => [f.key, f]));
+  const hiddenIds = new Set(identities.filter(({ key }) => memory.get(key)?.dismissed && !memory.get(key)?.ambiguous).map(({ id }) => id));
+  const kept = all.filter((f) => !hiddenIds.has(f.id));
+  return { findings: kept, hidden: all.length - kept.length };
+}
+function nextRoundState(info, current, round, previous) {
+  const dismissed = new Set([...previous?.dismissedFindings ?? [], ...round.dismissed ?? []]);
+  const findingMemory = rememberFindings(round.identities ?? [], round.dismissed ?? [], previous?.findingMemory);
+  return {
+    round: info?.number ?? 1,
+    files: { ...current },
+    viewed: [...new Set(round.viewed ?? [])],
+    comments: [...round.comments ?? []],
+    dismissedFindings: [...dismissed],
+    ...findingMemory.length > 0 ? { findingMemory } : {}
+  };
+}
+function parseRoundState(raw) {
+  if (typeof raw !== "object" || raw === null)
+    return;
+  const o = raw;
+  if (typeof o.round !== "number" || !Number.isFinite(o.round) || o.round < 1)
+    return;
+  const files = {};
+  if (typeof o.files !== "object" || o.files === null)
+    return;
+  for (const [path, hash2] of Object.entries(o.files)) {
+    if (typeof hash2 === "string")
+      files[path] = hash2;
+  }
+  const strings = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  const comments = Array.isArray(o.comments) ? o.comments.filter(isReviewComment).map((c) => ({ ...c })) : [];
+  const findingMemory = Array.isArray(o.findingMemory) ? o.findingMemory.filter(isRememberedFinding).map((f) => ({
+    key: f.key,
+    dismissed: f.dismissed,
+    ambiguous: f.ambiguous
+  })) : [];
+  return {
+    round: Math.floor(o.round),
+    files,
+    viewed: strings(o.viewed),
+    comments,
+    dismissedFindings: strings(o.dismissedFindings),
+    ...findingMemory.length > 0 ? { findingMemory } : {}
+  };
+}
+function isRememberedFinding(v) {
+  if (typeof v !== "object" || v === null)
+    return false;
+  const f = v;
+  return typeof f.key === "string" && typeof f.dismissed === "boolean" && typeof f.ambiguous === "boolean";
+}
+function isReviewComment(v) {
+  if (typeof v !== "object" || v === null)
+    return false;
+  const c = v;
+  return typeof c.chapterIndex === "number" && typeof c.path === "string" && typeof c.body === "string" && typeof c.line === "number" && (c.side === "old" || c.side === "new");
+}
+
+// src/server/round-store.ts
+import { createHash as createHash2 } from "crypto";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync as readFileSync2,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "fs";
+import { join as join5 } from "path";
+var MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+var FILE_MODE = 384;
+var DIR_MODE = 448;
+function roundKey(repoRoot, source = { type: "worktree" }) {
+  return createHash2("sha256").update([repoRoot, source.type, source.ref ?? ""].join("\x00")).digest("hex").slice(0, 32);
+}
+function warn(action, e) {
+  console.error(`[review-buddy] could not ${action} the round state (${String(e)}) \u2014 continuing.`);
+}
+function roundStore(dir, repoRoot, source) {
+  const file2 = join5(dir, `${roundKey(repoRoot, source)}.json`);
+  return {
+    read() {
+      let text;
+      try {
+        text = readFileSync2(file2, "utf8");
+      } catch {
+        return;
+      }
+      try {
+        return parseRoundState(JSON.parse(text));
+      } catch {
+        return;
+      }
+    },
+    write(state) {
+      try {
+        mkdirSync(dir, { recursive: true, mode: DIR_MODE });
+        writeFileSync(file2, `${JSON.stringify(state, null, 2)}
+`, { mode: FILE_MODE });
+        chmodSync(file2, FILE_MODE);
+      } catch (e) {
+        warn("save", e);
+      }
+    },
+    clear() {
+      try {
+        rmSync(file2, { force: true });
+      } catch (e) {
+        warn("clear", e);
+      }
+    }
+  };
+}
+function cleanupRounds(dir, now = Date.now()) {
+  let removed = 0;
+  let names;
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return 0;
+  }
+  for (const name of names) {
+    if (!name.endsWith(".json"))
+      continue;
+    const file2 = join5(dir, name);
+    try {
+      if (now - statSync(file2).mtimeMs <= MAX_AGE_MS)
+        continue;
+      rmSync(file2, { force: true });
+      removed++;
+    } catch {}
+  }
+  return removed;
+}
+
+// src/server/rounds.ts
+function openRounds(cwd, agent, diff, findings) {
+  const dir = config2.roundsDir();
+  const store = roundStore(dir, repoToplevel(cwd) ?? cwd, agent.source);
+  cleanupRounds(dir);
+  const parsed = parseDiff(diff);
+  const current = fileFingerprints(parsed);
+  const identities = findingIdentities(findings, parsed);
+  let previous = store.read();
+  const worktree = (agent.source?.type ?? "worktree") === "worktree";
+  if (previous && worktree && !sharesAnyPath(previous, current))
+    previous = undefined;
+  const info = roundInfo(previous, current);
+  return {
+    info,
+    identities,
+    memory: previous?.findingMemory ?? [],
+    save(result) {
+      if (result.verdict !== "request_changes")
+        return store.clear();
+      store.write(nextRoundState(info, current, {
+        viewed: result.viewed,
+        comments: result.comments,
+        dismissed: result.findings?.filter((a) => a.decision === "dismiss").map((a) => a.id),
+        identities
+      }, previous));
+    }
+  };
+}
+function applyRound(review, rounds) {
+  if (!rounds.info)
+    return;
+  const { findings, hidden } = withoutDismissed(review.findings, rounds.identities, rounds.memory);
+  if (findings.length > 0)
+    review.findings = findings;
+  else
+    delete review.findings;
+  review.round = hidden > 0 ? { ...rounds.info, hiddenFindings: hidden } : rounds.info;
+  console.error(`[review-buddy] Round ${rounds.info.number} of this change.`);
+  if (hidden > 0) {
+    console.error(`[review-buddy] ${hidden} finding(s) dismissed in an earlier round not shown.`);
+  }
+}
+
 // src/server/session.ts
 function uiDir() {
   const root = pluginRoot();
   if (!root)
     return;
-  const dir = join4(root, "ui", "dist");
-  return existsSync4(join4(dir, "index.html")) ? dir : undefined;
+  const dir = join6(root, "ui", "dist");
+  return existsSync4(join6(dir, "index.html")) ? dir : undefined;
 }
 async function openReviewSession(agent, cwd, opts = {}) {
   const source = localGitSource(cwd, agent.source, config2.base());
@@ -15235,12 +16086,17 @@ async function openReviewSession(agent, cwd, opts = {}) {
   if (source.headRef === null) {
     console.error("[review-buddy] PR head not fetchable \u2014 full-file expansion disabled.");
   }
+  const roundtrip = opts.roundtrip ?? config2.roundtrip();
+  const rounds = opts.rounds ?? roundtrip ? openRounds(cwd, agent, diff, review.findings) : undefined;
+  if (rounds)
+    applyRound(review, rounds);
   const server = startServer({
     review,
     cwd,
     source,
     uiDir: uiDir(),
-    roundtrip: opts.roundtrip ?? config2.roundtrip()
+    roundtrip,
+    onDone: rounds?.save
   });
   console.error(`[review-buddy] Review ready at ${server.url}`);
   if (config2.noOpen()) {
@@ -15270,8 +16126,8 @@ function allow(reason, additionalContext) {
 function deny(reason, additionalContext) {
   respond("deny", reason, additionalContext);
 }
-async function serveAndBlock(agent, cwd) {
-  const server = await openReviewSession(agent, cwd);
+async function serveAndBlock(agent, cwd, opts) {
+  const server = await openReviewSession(agent, cwd, opts);
   const done = await server.done;
   const { warnings } = server;
   server.stop();
@@ -15293,18 +16149,22 @@ async function runOpenReview() {
     console.error(`[review-buddy] Invalid review payload: ${invalid}`);
     allow("Review Buddy received no valid review payload; proceeding.");
   }
+  const roundtrip = config2.roundtrip();
   let result;
   try {
-    result = await serveAndBlock(agent, cwd);
+    result = await serveAndBlock(agent, cwd, { roundtrip });
   } catch (err) {
     console.error(`[review-buddy] Viewer error: ${String(err)}`);
     allow("Review Buddy hit an error rendering the review; proceeding.");
   }
   const notes = resolutionNotesMessage(result.warnings);
-  if (config2.roundtrip() && result.done.verdict === "request_changes") {
-    deny(requestChangesMessage(result.done.summary), notes);
+  if (!roundtrip)
+    allow("Review viewed by the human.", notes);
+  const { verdict, summary, comments, answered } = result.done;
+  if (verdict === "request_changes") {
+    deny(requestChangesMessage(summary, comments, answered), notes);
   }
-  allow("Review viewed by the human.", notes);
+  allow("Review approved by the human.", joinMessages(approvalMessage(summary, comments, answered), notes));
 }
 async function runDev(args) {
   const i = args.indexOf("--review");
@@ -15312,11 +16172,15 @@ async function runDev(args) {
     console.error("Usage: review-buddy dev --review <agent-review.json> [--cwd <dir>]");
     process.exit(2);
   }
-  const agent = JSON.parse(readFileSync2(args[i + 1], "utf8"));
+  const agent = JSON.parse(readFileSync3(args[i + 1], "utf8"));
   const cwdIdx = args.indexOf("--cwd");
   const cwd = cwdIdx !== -1 && args[cwdIdx + 1] ? args[cwdIdx + 1] : process.cwd();
-  await serveAndBlock(agent, cwd);
-  console.error("[review-buddy] Done.");
+  const roundtrip = config2.roundtrip();
+  const { done } = await serveAndBlock(agent, cwd, { roundtrip });
+  const feedback2 = !roundtrip ? undefined : done.verdict === "request_changes" ? requestChangesMessage(done.summary, done.comments, done.answered) : approvalMessage(done.summary, done.comments, done.answered);
+  console.error(feedback2 ? `[review-buddy] Done. The agent would get:
+
+${feedback2}` : "[review-buddy] Done.");
   process.exit(0);
 }
 var [, , mode, ...rest] = process.argv;

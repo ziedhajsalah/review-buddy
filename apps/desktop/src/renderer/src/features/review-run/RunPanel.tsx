@@ -1,5 +1,6 @@
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@review-buddy/viewer/ui";
 import type { ReviewJobStatus } from "../../../../shared/ipc/index.ts";
+import { choiceLabel } from "../../../../shared/models/index.ts";
 import { elapsed } from "../../lib/format.ts";
 import { PHASES } from "../../lib/review-phases.ts";
 import { useNow } from "../../lib/use-now.ts";
@@ -28,6 +29,12 @@ export function RunPanel({
   const time =
     status.startedAt !== undefined ? elapsed((status.endedAt ?? now) - status.startedAt) : "";
   const hint = failureHint(status.errorKind);
+  // The model Claude reported once it started, else what was asked for. The
+  // names are not looked up here: an alias ("opus") already reads as one.
+  const ranWith = choiceLabel([], {
+    model: status.model ?? status.requested?.model,
+    effort: status.requested?.effort,
+  });
   return (
     <div className="mx-auto max-w-xl px-6 py-10">
       <Card>
@@ -48,6 +55,8 @@ export function RunPanel({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
+          {/* What it runs on, when it is not the default (US-22). */}
+          {ranWith ? <p className="text-muted-foreground">Model: {ranWith}</p> : null}
           {state === "running" ? (
             <Phases status={status} />
           ) : state === "queued" ? (

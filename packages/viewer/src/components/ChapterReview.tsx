@@ -1,30 +1,61 @@
 import type { ResolvedChapter, ResolvedReview } from "@review-buddy/core/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useReviewApi } from "../api/review-api.tsx";
 import { useCollapsedFiles, useViewedFiles } from "../hooks/chapterFileSet.ts";
+import { useChapterFeedback } from "../hooks/useChapterFeedback.ts";
+import { useChapterFiles } from "../hooks/useChapterFiles.ts";
+import { type OpenedItem, useChapterJumps } from "../hooks/useChapterJumps.ts";
+import { useChapterMoves } from "../hooks/useChapterMoves.ts";
 import { useChapterShortcuts } from "../hooks/useChapterShortcuts.ts";
 import { useDisplaySettings } from "../hooks/useDisplaySettings.ts";
 import { useFileFocus } from "../hooks/useFileFocus.ts";
+import { useRoundtrip } from "../hooks/useRoundtrip.ts";
 import { useSubmitReview } from "../hooks/useSubmitReview.ts";
+import { codeFontStyle } from "../lib/appearance.ts";
 import { chapterToMarkdown } from "../lib/reviewMarkdown.ts";
+import { changedSinceLastRound } from "../lib/rounds.ts";
 import { ChapterSidebar } from "./ChapterSidebar.tsx";
 import { CopyMarkdownButton, type CopyMarkdownHandle } from "./CopyMarkdownButton.tsx";
 import { DisplaySettingsBar } from "./DisplaySettingsBar.tsx";
 import { FileDiffCard } from "./FileDiffCard.tsx";
+import { NoFiles } from "./NoFiles.tsx";
+import { ReviewActions } from "./ReviewActions.tsx";
+import { ReviewSubmitted } from "./ReviewSubmitted.tsx";
+import { RoundBadge } from "./Round.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { Button } from "./ui/button.tsx";
 
 export function ChapterReview({
   review,
   position,
+  openFile,
+  openMove: openMoveId,
+  requestNote,
   onNavigate,
   onExit,
   markedDone,
   onMarkedDone,
+  onSubmitted,
 }: {
   review: ResolvedReview;
   position: number;
-  onNavigate: (position: number) => void;
+  /** Focus this file and scroll to it when the chapter opens (if it has it). */
+  openFile?: string;
+  /**
+   * Scroll to this end of a moved block when the chapter opens (a `markId`,
+   * "m1-to"): the other end's "Show where it is now" in another chapter.
+   */
+  openMove?: string;
+  /**
+   * Open the request-changes note with this text (an open question the
+   * reviewer raised from the overview). Shown only with round-trip on.
+   */
+  requestNote?: string;
+  /**
+   * `file`: open the chapter at that file (a comment from the last round).
+   * `move`: open it at that end of a moved block instead.
+   */
+  onNavigate: (position: number, file?: string, move?: string) => void;
   onExit: () => void;
   /**
    * afterDone "keep": the review was marked done. Kept by the parent, so it
@@ -32,6 +63,8 @@ export function ChapterReview({
    */
   markedDone?: boolean;
   onMarkedDone?: () => void;
+  /** afterDone "close": the review was submitted; the parent may keep it. */
+  onSubmitted?: () => void;
 }) {
   const chapter = review.chapters[position];
   if (!chapter) {
@@ -41,11 +74,15 @@ export function ChapterReview({
     <ChapterReviewBody
       review={review}
       position={position}
+      openFile={openFile}
+      openMove={openMoveId}
+      requestNote={requestNote}
       onNavigate={onNavigate}
       onExit={onExit}
       chapter={chapter}
       markedDone={markedDone}
       onMarkedDone={onMarkedDone}
+      onSubmitted={onSubmitted}
     />
   );
 }
@@ -53,19 +90,27 @@ export function ChapterReview({
 function ChapterReviewBody({
   review,
   position,
+  openFile,
+  openMove: openMoveId,
+  requestNote,
   onNavigate,
   onExit,
   chapter,
   markedDone: parentDone = false,
   onMarkedDone,
+  onSubmitted,
 }: {
   review: ResolvedReview;
   position: number;
-  onNavigate: (position: number) => void;
+  openFile?: string;
+  openMove?: string;
+  requestNote?: string;
+  onNavigate: (position: number, file?: string, move?: string) => void;
   onExit: () => void;
   chapter: ResolvedChapter;
   markedDone?: boolean;
   onMarkedDone?: () => void;
+  onSubmitted?: () => void;
 }) {
   const [settings, updateSettings] = useDisplaySettings();
   const chapters = review.chapters;
@@ -82,46 +127,51 @@ function ChapterReviewBody({
     [setViewed, setCollapsed],
   );
   const api = useReviewApi();
-  const [filter, setFilter] = useState("");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const { submit, submitting, submitted, doneHere, submitError } = useSubmitReview(
-    api,
+  // Like the shortcuts dialog, the theme & font popover pauses shortcuts while
+  // open, so keys pressed in it don't also act on files or chapters.
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const submission = useSubmitReview(api, {
     onMarkedDone,
-  );
+    onSubmitted,
+  });
+  const { submitted, doneHere } = submission;
   const markedDone = parentDone || doneHere;
-  const [roundtrip, setRoundtrip] = useState(false);
-  const [requesting, setRequesting] = useState(false); // textarea open
-  const [summary, setSummary] = useState("");
+  const roundtrip = useRoundtrip();
+  // Rounds (plan 020): on a re-review, the files the agent changed since the
+  // last round.
+  const round = review.round;
+  const lastRound = round ? round.number - 1 : undefined;
+  const changed = useMemo(() => changedSinceLastRound(review), [review]);
+  const feedback = useChapterFeedback(review.findings, chapterIndex);
+  const { findings, answers, openHere } = feedback;
+  const { moveMarks, movesByPath } = useChapterMoves(review.moves, chapterIndex);
+  const [opened, setOpened] = useState<OpenedItem | null>(null);
   const diffScrollRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<CopyMarkdownHandle>(null);
 
-  const files = filter
-    ? chapter.files.filter((f) => f.path.toLowerCase().includes(filter.toLowerCase()))
-    : chapter.files;
+  const fileList = useChapterFiles({
+    chapter,
+    changed,
+    viewed,
+    // The file the focus link opened stays shown, viewed or unchanged or not;
+    // so does the file of the comment or finding opened from the list.
+    keep: [openFile, opened?.path],
+  });
+  const { files } = fileList;
   const filePaths = files.map((f) => f.path);
-  const { focusedPath, focusedPathRef, focus, move } = useFileFocus(filePaths);
+  const { focusedPath, focusedPathRef, focus, move } = useFileFocus(
+    filePaths,
+    chapter.files.map((f) => f.path),
+  );
   const prev = chapters[position - 1];
   const next = chapters[position + 1];
-  const shortcutsActive = !submitted && !shortcutsOpen;
-
-  // Verdict UI is gated by REVIEW_BUDDY_ROUNDTRIP; the server exposes it via /api/config.
-  useEffect(() => {
-    api
-      .getConfig()
-      .then((c) => setRoundtrip(c.roundtrip))
-      .catch(() => {});
-  }, [api]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll/filter when navigating chapters
-  useEffect(() => {
-    diffScrollRef.current?.scrollTo({ top: 0 });
-    setFilter("");
-  }, [chapterIndex]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset focus when chapter or filter changes
-  useEffect(() => {
-    focus(null);
-  }, [chapterIndex, filter]);
+  const shortcutsActive = !submitted && !shortcutsOpen && !appearanceOpen;
+  const { font, fontSize, ligatures } = settings;
+  const fontStyle = useMemo(
+    () => codeFontStyle({ font, fontSize, ligatures }),
+    [font, fontSize, ligatures],
+  );
 
   const scrollToFile = (path: string) => {
     document
@@ -129,10 +179,36 @@ function ChapterReviewBody({
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const jumps = useChapterJumps({
+    chapter,
+    chapters,
+    list: fileList,
+    opened,
+    setOpened,
+    scrollerRef: diffScrollRef,
+    focus,
+    setCollapsed,
+    openFile,
+    openMoveId,
+    moveMarks,
+    openFindings: openHere,
+    onNavigate,
+  });
+
+  // Collapse all files of the chapter (also ones the filter hides), or expand
+  // all when none is open.
+  const anyExpanded = chapter.files.some((f) => !collapsed.has(f.path));
+  const toggleAllCollapsed = () => {
+    for (const f of chapter.files) setCollapsed(f.path, anyExpanded);
+  };
+
   useChapterShortcuts({
     shortcutsActive,
     onShowShortcuts: () => setShortcutsOpen(true),
     onCopyMarkdown: () => copyRef.current?.copy(),
+    hasOpenFindings: roundtrip && openHere.length > 0,
+    onNextFinding: () => jumps.stepFinding(1),
+    onPrevFinding: () => jumps.stepFinding(-1),
     hasNext: !!next,
     hasPrev: !!prev,
     onNextChapter: () => onNavigate(position + 1),
@@ -144,21 +220,12 @@ function ChapterReviewBody({
     scrollToFile,
     isCollapsed: (path) => collapsed.has(path),
     setCollapsed,
-    chapterFilePaths: chapter.files.map((f) => f.path),
+    onToggleAllCollapsed: toggleAllCollapsed,
     isViewed: (path) => viewed.has(path),
     onViewedChange: handleViewedChange,
   });
 
-  const done = () => submit(roundtrip ? { verdict: "approve" } : undefined);
-  const requestChanges = () => submit({ verdict: "request_changes", summary });
-
-  if (submitted) {
-    return (
-      <div className="grid h-full place-items-center text-muted-foreground">
-        Review submitted — you can close this tab.
-      </div>
-    );
-  }
+  if (submitted) return <ReviewSubmitted />;
 
   return (
     <div className="flex h-full flex-col">
@@ -180,6 +247,7 @@ function ChapterReviewBody({
           <span className="font-mono text-xs text-muted-foreground">
             Chapter {position + 1} of {chapters.length}
           </span>
+          {round && <RoundBadge round={round.number} />}
           <Button
             variant="outline"
             size="sm"
@@ -190,83 +258,71 @@ function ChapterReviewBody({
             Next →
           </Button>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <CopyMarkdownButton
-              ref={copyRef}
-              text={() => chapterToMarkdown(chapter)}
-              aria-label="Copy chapter as Markdown"
-              title="Copy chapter as Markdown (c)"
-              label="copy"
-              variant="ghost"
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setShortcutsOpen(true)}
-              title="Keyboard shortcuts (?)"
-              aria-label="Keyboard shortcuts"
-            >
-              ?
-            </Button>
-            {roundtrip && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setRequesting((v) => !v)}
-                disabled={submitting}
-                className="text-[var(--color-risk-high)]"
-              >
-                Request changes
-              </Button>
-            )}
-            <Button size="sm" onClick={done} disabled={submitting || markedDone}>
-              {submitting ? "Submitting…" : markedDone ? "Done ✓" : "Done"}
-            </Button>
-          </div>
-          {roundtrip && requesting && (
-            <div className="flex w-72 flex-col gap-1">
-              <textarea
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="What should change?"
-                rows={3}
-                className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm"
-              />
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={requestChanges}
-                disabled={submitting}
-                className="self-end"
-              >
-                Submit request
-              </Button>
-            </div>
-          )}
-          {submitError && <p className="text-xs text-[var(--color-risk-high)]">{submitError}</p>}
-        </div>
+        <ReviewActions
+          review={review}
+          comments={feedback.allComments}
+          answers={answers}
+          roundtrip={roundtrip}
+          requestNote={requestNote}
+          markedDone={markedDone}
+          submission={submission}
+        >
+          <CopyMarkdownButton
+            ref={copyRef}
+            text={() => chapterToMarkdown(chapter, 2, feedback.chapterComments, findings, answers)}
+            aria-label="Copy chapter as Markdown"
+            title="Copy chapter as Markdown (c)"
+            label="copy"
+            variant="ghost"
+          />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setShortcutsOpen(true)}
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+          >
+            ?
+          </Button>
+        </ReviewActions>
       </header>
 
       {/* Split pane */}
       <div className="flex min-h-0 flex-1">
         <ChapterSidebar
+          review={review}
           chapter={chapter}
-          files={files}
+          list={fileList}
+          changed={changed}
           viewed={viewed}
-          filter={filter}
-          onFilter={setFilter}
+          anyExpanded={anyExpanded}
+          onToggleAllCollapsed={toggleAllCollapsed}
           onFile={(path) => {
             focus(path);
             scrollToFile(path);
           }}
+          feedback={feedback}
+          roundtrip={roundtrip}
+          moveMarks={moveMarks}
+          onOpenComment={jumps.openComment}
+          onOpenFinding={jumps.openFinding}
+          onOpenMove={jumps.openMove}
+          onOpenPreviousComment={jumps.openPreviousComment}
         />
 
         {/* Right diff pane */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <DisplaySettingsBar settings={settings} update={updateSettings} />
-          <div ref={diffScrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
-            <div className="flex w-full flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col" style={fontStyle}>
+          <DisplaySettingsBar
+            settings={settings}
+            update={updateSettings}
+            appearanceOpen={appearanceOpen}
+            onAppearanceOpenChange={setAppearanceOpen}
+          />
+          {/* Padding on the inner list, not the scroller: a sticky file header
+              sticks inside the scroller's padding, so diff lines would show
+              in the gap above it. */}
+          <div ref={diffScrollRef} className="min-h-0 flex-1 overflow-y-auto">
+            <div className="flex w-full flex-col gap-4 p-4">
               {files.map((f) => (
                 <div key={f.path} data-file-path={f.path}>
                   <FileDiffCard
@@ -275,20 +331,29 @@ function ChapterReviewBody({
                     viewed={viewed.has(f.path)}
                     collapsed={collapsed.has(f.path)}
                     focused={focusedPath === f.path}
+                    changedSinceRound={changed?.has(f.path) ? lastRound : undefined}
                     // Stable refs (useCallback in chapterFileSet / handleViewedChange)
                     // — pass them directly rather than re-wrapping in per-render
                     // arrow closures, which is what keeps FileDiffCard's memo alive.
                     // The card supplies the path.
                     onViewedChange={handleViewedChange}
                     onSetCollapsed={setCollapsed}
+                    comments={feedback.commentsByPath.get(f.path)}
+                    findings={feedback.findingsByPath.get(f.path)}
+                    answers={answers}
+                    moves={movesByPath.get(f.path)}
+                    onOpenMove={jumps.openOtherEnd}
+                    onAddComment={feedback.addComment}
+                    onEditComment={feedback.editComment}
+                    onDeleteComment={feedback.removeComment}
+                    // Answering a finding sends it to the agent, so it needs
+                    // round-trip; without it the cards stay read only.
+                    onAnswerFinding={roundtrip ? feedback.answerFinding : undefined}
+                    onClearFindingAnswer={roundtrip ? feedback.clearAnswer : undefined}
                   />
                 </div>
               ))}
-              {files.length === 0 && (
-                <p className="p-8 text-center text-sm text-muted-foreground">
-                  No files match “{filter}”.
-                </p>
-              )}
+              {files.length === 0 && <NoFiles list={fileList} lastRound={lastRound} />}
             </div>
           </div>
         </div>
