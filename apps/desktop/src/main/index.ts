@@ -14,6 +14,7 @@ import { app, BrowserWindow, dialog, net, protocol, safeStorage, session, shell 
 import { FIXTURE_REVIEW_KEY, IPC } from "../shared/ipc.ts";
 import type { AgentCheckResult, AgentProvider } from "./agent/provider.ts";
 import { ClaudeProvider } from "./agent/providers/claude.ts";
+import { CodexProvider } from "./agent/providers/codex.ts";
 import { ProviderRegistry } from "./agent/registry.ts";
 import { ReviewJobs } from "./agent/review-job.ts";
 import { loadFixtureReview } from "./fixture/index.ts";
@@ -198,6 +199,7 @@ function createProviders(settings: SettingsFile): Promise<ProviderRegistry> {
         },
         `review-buddy-desktop/${app.getVersion()}`,
       ),
+      new CodexProvider(settings.providerPath("codex")),
     ],
     settings,
   );

@@ -67,10 +67,12 @@ pnpm --filter desktop dist      # or, from the root: pnpm dist:desktop
 
 **Before the first review**, on that computer:
 
-- **Claude Code:** install it and log in once (`claude /login` in a
+- **Review agent:** choose Claude Code or Codex in **Settings → Review agent**.
+  For **Claude Code** (the default), install it and log in once (`claude /login` in a
   terminal). The app runs your installed Claude Code (US-21), with that
   login; it must be at least the version of the app's Agent SDK (see
-  "Claude Code" below). Check it with `--agent-check` (below).
+  "Claude Code" below). For **Codex**, install Codex CLI 0.179.0 or newer
+  and run `codex login` once. Check either with `--agent-check` (below).
 - **GitHub:** nothing if `gh auth login` was done; otherwise paste a token in
   the app's settings (see "GitHub login").
 
@@ -529,8 +531,9 @@ poll. Each running job has a **phase**:
 Claude Code reports writing progress live. Its adapter asks the SDK for streamed output
 (`includePartialMessages`) and reads the chapter titles from the
 `submit_review` input while Claude writes it. The review tab shows the four
-phases, the current step, the time, and all steps on demand. If Claude
-resubmits after resolution notes, the phase goes back to "writing".
+phases, the current step, the time, and all steps on demand. Codex reports
+"writing" when it calls `submit_review`. If either agent resubmits after
+resolution notes, the phase goes back to "writing".
 
 **Stop** cancels the GitHub requests and the provider run, and a stopped run
 shows no review, even if the agent had already submitted one; on a queued job it
@@ -599,7 +602,7 @@ notes. Use `--screenshots <dir>` to keep two screenshots.
 ## Review providers
 
 **Settings → Review agent** selects the CLI for new jobs. Claude Code is
-the default and the only provider registered in this build. The selection
+the default. Select **Codex** to use your Codex CLI. The selection
 is saved as `activeProvider` in `settings.json`. Main records the provider ID
 and display name when a job enters the queue. Changing the selection affects
 future jobs, including **Run again**. A missing provider fails with a
@@ -623,6 +626,39 @@ passes the prompt, tools, progress callback and abort controller to
 actual model via `onModel` before submission when available. The review uses
 the provider ID otherwise. The last valid submission survives a later CLI
 error. An explicit Stop discards the run.
+
+## Codex (app-server)
+
+Install the [Codex CLI](https://developers.openai.com/codex/cli/) and sign
+in with `codex login` if needed. Review Buddy uses the CLI's existing
+ChatGPT/Codex login. Select **Settings → Review agent → Codex**. **Check
+again** checks the executable and version. The minimum stable release is
+**0.179.0**, which introduced `isolatedDynamicTools`.
+
+Main looks for `codex` in absolute PATH entries, then `~/.local/bin`,
+`/opt/homebrew/bin` and `/usr/local/bin`. Windows uses `codex.exe` in PATH
+or `%USERPROFILE%\.local\bin`. Use **Choose…** to pick a different binary
+(saved as `providers.codex.path`). On Windows choose the native executable,
+since the app launches the binary directly without a shell.
+
+To check login and model access, run a one-turn diagnostic (uses tokens):
+
+```bash
+pnpm --filter @review-buddy/desktop agent-check --provider=codex
+# Or add --agent-check --provider=codex to the packaged app command.
+```
+
+A successful check prints `"ok":true` and `"answer":"pong"`. It uses no
+review tools or PR data and leaves the selected provider unchanged.
+
+Each review launches a fresh `codex app-server` over stdio. Main requests an
+ephemeral thread with explicit desktop and developer instructions, no
+environments and only the three review functions. Before sending even the
+PR title, it requires the server to confirm isolated dynamic tools, an
+ephemeral thread, empty environments and empty instruction sources. Failure
+stops the review. **Managed hooks may still run in Codex.** Only requests
+for the active thread and turn can call the review tools. Stop, timeout,
+failure and completion all terminate the process.
 
 ## Claude (Agent SDK)
 
