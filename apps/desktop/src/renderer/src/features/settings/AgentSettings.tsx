@@ -89,6 +89,13 @@ export function AgentSettings({
                   Requires version {status.minVersion} or newer.
                 </p>
               ) : null}
+              {status.id === "antigravity" ? (
+                <p className="text-muted-foreground">
+                  Runs in an empty temp folder with <code>--sandbox</code> and denies prompted
+                  non-review tools. Unlike Claude Code and Codex, current <code>agy</code> releases
+                  cannot disable unprompted read-only built-in tools or global MCP configs up front.
+                </p>
+              ) : null}
               {status.path ? (
                 <p className="break-all font-mono text-xs text-muted-foreground">
                   {status.path}

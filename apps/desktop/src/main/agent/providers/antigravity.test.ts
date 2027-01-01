@@ -341,8 +341,8 @@ function makeProvider(binPath: string, checkTimeoutMs?: number) {
 }
 
 describe("isolation and permission helpers", () => {
-  test("assessSessionIsolation fails closed for default/auto/sandbox without explicit confirmation", () => {
-    const res = assessSessionIsolation(
+  test("assessSessionIsolation allows best-effort isolation in default mode and fails closed in bypass modes", () => {
+    const defaultRes = assessSessionIsolation(
       {
         agentInfo: { version: "1.6.7" },
         agentCapabilities: {
@@ -352,28 +352,44 @@ describe("isolation and permission helpers", () => {
       },
       {
         sessionId: "s1",
-        modes: { currentModeId: "auto", availableModes: [{ id: "default" }, { id: "auto" }] },
+        modes: { currentModeId: "default", availableModes: [{ id: "default" }, { id: "auto" }] },
       },
     );
-    expect(res.ok).toBe(false);
-    expect(res.reason).toContain("3-tool isolation");
-    expect(res.reason).toContain("1.6.7");
+    expect(defaultRes).toMatchObject({
+      ok: true,
+      strict: false,
+      mechanism: "best-effort:mode:default",
+    });
+
+    const bypassRes = assessSessionIsolation(
+      {
+        agentInfo: { version: "1.6.7" },
+        agentCapabilities: { mcpCapabilities: { http: true } },
+      },
+      {
+        sessionId: "s1",
+        modes: { currentModeId: "bypass", availableModes: [{ id: "bypass" }] },
+      },
+    );
+    expect(bypassRes.ok).toBe(false);
+    expect(bypassRes.reason).toContain("permission-bypass mode (bypass)");
+    expect(bypassRes.reason).toContain("1.6.7");
   });
 
-  test("assessSessionIsolation passes when server confirms builtinToolsDisabled or mcp-only mode", () => {
+  test("assessSessionIsolation marks strict isolation when server confirms builtinToolsDisabled or mcp-only mode", () => {
     expect(
       assessSessionIsolation(
         { agentCapabilities: { mcpCapabilities: { http: true } } },
         { sessionId: "s1", _meta: { antigravity: { builtinToolsDisabled: true } } },
       ),
-    ).toMatchObject({ ok: true, mechanism: "builtinToolsDisabled" });
+    ).toMatchObject({ ok: true, strict: true, mechanism: "builtinToolsDisabled" });
 
     expect(
       assessSessionIsolation(
         { agentCapabilities: { mcpCapabilities: { http: true } } },
         { sessionId: "s1", modes: { currentModeId: "mcp-only" } },
       ),
-    ).toMatchObject({ ok: true, mechanism: "mode:mcp-only" });
+    ).toMatchObject({ ok: true, strict: true, mechanism: "mode:mcp-only" });
   });
 
   test("isAllowedReviewToolPermission approves only qualified review-buddy MCP tools, never bare read_file", () => {
@@ -528,9 +544,39 @@ describe.skipIf(process.platform === "win32")("AntigravityProvider with fake ACP
     expect(result.effort).toBeUndefined();
   });
 
-  test("isolation gate fails closed BEFORE sending PR data when isolation is not confirmed", async () => {
+  test("runs in default mode with best-effort isolation and steps down from auto mode", async () => {
     const { binPath, readState } = createFakeAgy({
-      // Mimics agy 1.6.7: HTTP MCP + systemPrompt supported, auto mode, NO isolation confirmation.
+      // Mimics agy 1.6.7 starting in auto mode with default available.
+      modes: { currentModeId: "auto", availableModes: [{ id: "default" }, { id: "auto" }] },
+      reviewFlow: "happy",
+      reviewPayload: fixture.agent,
+      permissionProbes: [
+        { toolCallId: "p1", name: "review-buddy: get_pr_diff" },
+        { toolCallId: "p2", name: "read_file" },
+      ],
+    });
+    const result = await runReview(makeProvider(binPath), {
+      label: "octocat/hello-world#42",
+      source: fixtureSource(),
+      systemPrompt: "THE DESKTOP PROMPT",
+    });
+
+    expect(result).toMatchObject({ ok: true, submissions: 1, model: "gemini-4-neon-high" });
+    const state = readState();
+    expect(state.setModeParams).toEqual({ sessionId: "sess-1", modeId: "default" });
+    const outcomes = state.permissionOutcomes as Array<{
+      probe: { name: string };
+      perm: { outcome: { optionId: string } };
+    }>;
+    expect(outcomes.map((o) => [o.probe.name, o.perm.outcome.optionId])).toEqual([
+      ["review-buddy: get_pr_diff", "opt-allow"],
+      ["read_file", "opt-reject"],
+    ]);
+  });
+
+  test("fails closed BEFORE sending PR data when stuck in a permission-bypass mode", async () => {
+    const { binPath, readState } = createFakeAgy({
+      modes: { currentModeId: "bypass", availableModes: [{ id: "bypass" }] },
       tryEarlyMcpCall: true,
     });
     const result = await runReview(makeProvider(binPath), {
@@ -540,7 +586,7 @@ describe.skipIf(process.platform === "win32")("AntigravityProvider with fake ACP
     });
 
     expect(result).toMatchObject({ ok: false, errorKind: "provider" });
-    expect(result.error).toContain("3-tool isolation");
+    expect(result.error).toContain("permission-bypass mode");
     expect(result.error).toContain("refused to send PR data");
 
     const state = readState();

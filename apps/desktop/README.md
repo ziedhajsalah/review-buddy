@@ -857,16 +857,18 @@ expose a model catalog, such as Claude Code):
   every `Origin` header, requires a per-run 256-bit random bearer token,
   bounds request body size, locks `tools/call` until isolation is confirmed,
   and always closes in `finally`.
-- **Fail-closed 3-tool isolation gate.** ACP `session/request_permission`
-  only gates tools that ask for permission, so `AntigravityProvider` rejects
-  every non-`review-buddy` tool (including built-in `read_file`) AND requires
-  explicit ACP confirmation before sending any PR data (`session/prompt`)
-  that built-in tools cannot run silently. Verified against `agy 1.6.7`:
-  `agy acp` defaults to `auto` mode, inherits `~/.gemini/antigravity-cli/settings.json`
-  rules and global `mcp_config.json`, and does not yet expose an enforceable
-  mode or capability disabling built-in tools — so review runs fail closed
-  with a `provider` error before sending PR data rather than running with
-  unrestricted built-in tools.
+- **Isolation & permission policy.** If a future `agy` release advertises a
+  strict `mcp-only` mode or built-in tool disabling capability, Review Buddy
+  activates it automatically. On current `agy` releases (`1.6.7`), reviews
+  run with best-effort isolation: an empty temp `cwd`, `--sandbox`,
+  `--include-default-customizations=false`, stepping down to `default`
+  (Request Review) mode when available, and rejecting every
+  `session/request_permission` call except the three `review-buddy` MCP tools
+  (including rejecting built-in `read_file`). Permission-bypass modes
+  (`bypass`, `turbo`, `always-proceed`) still fail closed before PR data is
+  sent. Unlike Claude Code and Codex, current `agy` releases cannot disable
+  unprompted read-only built-in tools or global `~/.gemini/config/mcp_config.json`
+  servers up front; Settings notes this caveat when Antigravity is selected.
 - **Check it:** `pnpm --filter @review-buddy/desktop agent-check -- --provider=antigravity`
   (or pass `--agent-check --provider=antigravity` to a packaged app) verifies
   binary launch, login, and a 1-turn `pong` check with all tool requests
