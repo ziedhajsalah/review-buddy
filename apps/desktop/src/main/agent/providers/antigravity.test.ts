@@ -288,8 +288,12 @@ rl.on("line", async (line) => {
             update: {
               sessionUpdate: "tool_call",
               toolCallId: "submit-2",
-              name: "mcp__review-buddy__submit_review",
-              rawInput: cfg.reviewPayload,
+              name: "call_mcp_tool",
+              rawInput: {
+                ServerName: "review-buddy",
+                ToolName: "submit_review",
+                Arguments: JSON.stringify(cfg.reviewPayload),
+              },
             },
           },
         });
@@ -415,13 +419,49 @@ describe("isolation and permission helpers", () => {
       ),
     ).toBe(true);
 
+    expect(
+      isAllowedReviewToolPermission({ toolCall: { name: "mcp_review-buddy_read_file" } }, allowed),
+    ).toBe(true);
+    expect(
+      isAllowedReviewToolPermission(
+        {
+          toolCall: {
+            name: "call_mcp_tool",
+            rawInput: { ServerName: "review-buddy", ToolName: "get_pr_diff", Arguments: "{}" },
+          },
+        },
+        allowed,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedReviewToolPermission(
+        {
+          toolCall: {
+            name: "call_mcp_tool",
+            args: { ServerName: "review-buddy", ToolName: "submit_review", Arguments: "{}" },
+          },
+        },
+        allowed,
+      ),
+    ).toBe(true);
+
     // Built-in tools (including bare `read_file`) and other MCP servers MUST be rejected.
     for (const toolCall of [
       { name: "read_file", title: "read_file" },
       { name: "run_command" },
       { name: "search_web" },
       { name: "mcp__other-server__read_file" },
+      { name: "mcp_other-server_read_file" },
       { name: "review-buddy/delete_repo" },
+      {
+        name: "call_mcp_tool",
+        rawInput: { ServerName: "other-server", ToolName: "get_pr_diff", Arguments: "{}" },
+      },
+      {
+        name: "call_mcp_tool",
+        rawInput: { ServerName: "review-buddy", ToolName: "delete_repo", Arguments: "{}" },
+      },
+      { name: "call_mcp_tool", rawInput: {} },
       { _meta: { mcp: { serverName: "filesystem", toolName: "read_file" } } },
     ]) {
       expect(isAllowedReviewToolPermission({ toolCall }, allowed)).toBe(false);
