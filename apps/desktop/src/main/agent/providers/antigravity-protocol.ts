@@ -9,6 +9,14 @@ import type { ReviewProgress } from "../review-tools.ts";
 import { chapterTitles } from "./claude.ts";
 
 const ISOLATED_MODES = new Set(["mcp-only", "isolated-mcp", "strict-mcp-only"]);
+const BEST_EFFORT_MODES = ["default", "request-review", "ask", "plan"] as const;
+const UNSAFE_MODES = new Set([
+  "bypass",
+  "turbo",
+  "always-proceed",
+  "dangerously-skip-permissions",
+  "yolo",
+]);
 
 export interface AcpInitializeResult {
   protocolVersion?: number;
@@ -59,6 +67,8 @@ export interface AcpPermissionParams {
 
 export interface IsolationAssessment {
   ok: boolean;
+  /** True when the server explicitly disables or gates all non-review tools. */
+  strict?: boolean;
   mechanism?: string;
   reason?: string;
 }
@@ -98,18 +108,35 @@ export function supportsSystemPromptAppend(init: AcpInitializeResult): boolean {
   return isRecord(sp) && sp.append === true;
 }
 
-export function findIsolatedMode(session: AcpSessionNewResult): string | undefined {
+/**
+ * Picks the most restrictive mode advertised by `session/new`: prefers a strict
+ * MCP-only mode if available, otherwise steps down from permissive modes (such
+ * as `auto` or `accept-edits`) to `default` / Request Review mode.
+ */
+export function findPreferredMode(session: AcpSessionNewResult): string | undefined {
   const available = session.modes?.availableModes ?? [];
-  return available.find((m) => ISOLATED_MODES.has(m.id))?.id;
+  const isolated = available.find((m) => ISOLATED_MODES.has(m.id));
+  if (isolated) return isolated.id;
+
+  const current = session.modes?.currentModeId;
+  if (current && BEST_EFFORT_MODES.includes(current as (typeof BEST_EFFORT_MODES)[number])) {
+    return undefined;
+  }
+  for (const preferred of BEST_EFFORT_MODES) {
+    if (available.some((m) => m.id === preferred)) return preferred;
+  }
+  return undefined;
 }
 
 /**
- * Verifies that the ACP server explicitly confirms enforceable 3-tool isolation
- * for this session (built-in tools disabled, or every non-MCP tool gated behind
- * `session/request_permission` without ambient user allowlists/MCP servers).
+ * Evaluates session isolation before sending PR data.
  *
- * A temporary `cwd`, `--sandbox`, or standard ACP modes (`auto`, `default`,
- * `accept-edits`, `plan`) do NOT prove isolation and MUST fail closed.
+ * Strict isolation is confirmed when the ACP server advertises an isolated mode
+ * or explicit tool-isolation capabilities. On current `agy` releases (such as
+ * 1.6.7) that lack a built-in `mcp-only` mode, reviews proceed with best-effort
+ * isolation (`default` Request Review mode + `--sandbox` + empty temp `cwd` +
+ * rejecting all non-`review-buddy` `session/request_permission` calls), while
+ * still failing closed if the session is stuck in a permission-bypass mode.
  */
 export function assessSessionIsolation(
   init: AcpInitializeResult,
@@ -120,37 +147,44 @@ export function assessSessionIsolation(
   const currentMode = session.modes?.currentModeId;
 
   if (currentMode && ISOLATED_MODES.has(currentMode)) {
-    return { ok: true, mechanism: `mode:${currentMode}` };
+    return { ok: true, strict: true, mechanism: `mode:${currentMode}` };
   }
   if (
     sessionMeta?.builtinToolsDisabled === true ||
     (initMeta?.builtinToolsDisabled === true && sessionMeta?.builtinToolsDisabled !== false)
   ) {
-    return { ok: true, mechanism: "builtinToolsDisabled" };
+    return { ok: true, strict: true, mechanism: "builtinToolsDisabled" };
   }
   if (
     sessionMeta?.toolIsolation === "mcp-only" ||
     sessionMeta?.toolIsolation === true ||
     (initMeta?.toolIsolation === "mcp-only" && sessionMeta?.toolIsolation !== false)
   ) {
-    return { ok: true, mechanism: "toolIsolation" };
+    return { ok: true, strict: true, mechanism: "toolIsolation" };
   }
   if (
     sessionMeta?.requirePermissionForAllTools === true ||
     (initMeta?.requirePermissionForAllTools === true &&
       sessionMeta?.requirePermissionForAllTools !== false)
   ) {
-    return { ok: true, mechanism: "requirePermissionForAllTools" };
+    return { ok: true, strict: true, mechanism: "requirePermissionForAllTools" };
   }
 
-  const version = init.agentInfo?.version ? ` (${init.agentInfo.version})` : "";
-  const modeNote = currentMode ? ` (session mode: ${currentMode})` : "";
+  if (currentMode && UNSAFE_MODES.has(currentMode.toLowerCase())) {
+    const version = init.agentInfo?.version ? ` (${init.agentInfo.version})` : "";
+    return {
+      ok: false,
+      strict: false,
+      reason:
+        `Antigravity ACP server${version} is running in permission-bypass mode (${currentMode}) ` +
+        "and could not switch to a safer mode; Review Buddy refused to send PR data.",
+    };
+  }
+
   return {
-    ok: false,
-    reason:
-      `Antigravity ACP server${version} cannot confirm enforceable 3-tool isolation for this session${modeNote}. ` +
-      "Built-in file, shell, web, or user-configured tools may run without asking for permission; " +
-      "Review Buddy refused to send PR data.",
+    ok: true,
+    strict: false,
+    mechanism: currentMode ? `best-effort:mode:${currentMode}` : "best-effort",
   };
 }
 
@@ -192,7 +226,7 @@ function extractReviewBuddyToolName(raw: unknown): string | undefined {
   const slashPrefix = `${MCP_SERVER_NAME}/`;
   if (trimmed.startsWith(slashPrefix)) return trimmed.slice(slashPrefix.length);
   const colonPrefix = `${MCP_SERVER_NAME}:`;
-  if (trimmed.startsWith(colonPrefix)) return trimmed.slice(colonPrefix.length);
+  if (trimmed.startsWith(colonPrefix)) return trimmed.slice(colonPrefix.length).trim();
   return undefined;
 }
 

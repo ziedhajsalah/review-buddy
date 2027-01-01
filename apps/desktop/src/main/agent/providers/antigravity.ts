@@ -6,16 +6,15 @@
  * shared review tools (`get_pr_diff`, `read_file`, `submit_review`) over a
  * hardened ephemeral loopback Streamable HTTP MCP server.
  *
- * Security / Isolation Gate (fail-closed):
- * ACP `session/request_permission` only gates tool calls that actually ask for
- * permission. In `agy 1.6.7`, `agy acp` defaults to `auto` mode (auto-approving
- * workspace edits, outside-workspace file reads, and sandboxed/safe commands),
- * inherits user `settings.json` allow rules and global `mcp_config.json` servers,
- * and offers no flag or mode that disables built-in tools or forces every tool
- * call through `session/request_permission`. Before sending ANY PR data
- * (`session/prompt`), this provider requires explicit ACP confirmation that
- * built-in tools cannot run silently; if unconfirmed, it fails closed with a
- * `"provider"` error.
+ * Security / Isolation Policy:
+ * Prefers a strict isolated mode (`mcp-only`) if advertised by `agy acp`.
+ * On current `agy` releases (such as `1.6.7`) that do not expose a built-in
+ * `mcp-only` mode, reviews run with best-effort isolation: a fresh empty temp
+ * `cwd`, `--sandbox`, `--include-default-customizations=false`, stepping down
+ * to `default` (Request Review) mode when available, and rejecting every
+ * `session/request_permission` call except the three `review-buddy` MCP tools.
+ * Permission-bypass modes (`bypass`, `turbo`, `always-proceed`) still fail
+ * closed before sending PR data.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,7 +42,7 @@ import {
   extractMessageChunk,
   extractSessionModel,
   extractUpdateModel,
-  findIsolatedMode,
+  findPreferredMode,
   isAllowedReviewToolPermission,
   parseClientInfo,
   rejectPermission,
@@ -273,29 +272,30 @@ export class AntigravityProvider extends AntigravityCli implements AgentProvider
       const model = extractSessionModel(session);
       if (model) run.onModel(model);
 
-      // Try activating an isolated mode if the ACP server advertises one.
+      // Prefer a strict isolated mode if advertised; otherwise step down to
+      // `default` (Request Review) mode so prompted tools require approval.
       let effectiveSession = session;
-      const isolatedMode = findIsolatedMode(session);
-      if (isolatedMode && session.modes?.currentModeId !== isolatedMode) {
+      const preferredMode = findPreferredMode(session);
+      if (preferredMode && session.modes?.currentModeId !== preferredMode) {
         await client.request(
           "session/set_mode",
-          { sessionId, modeId: isolatedMode },
+          { sessionId, modeId: preferredMode },
           abortController.signal,
         );
         effectiveSession = {
           ...session,
-          modes: { ...session.modes, currentModeId: isolatedMode },
+          modes: { ...session.modes, currentModeId: preferredMode },
         };
       }
 
-      // Mandatory fail-closed isolation gate BEFORE sending any PR data.
+      // Verify isolation (fail closed on permission-bypass modes before PR data).
       const isolation = assessSessionIsolation(init, effectiveSession);
       if (!isolation.ok) {
         return {
           errorKind: "provider",
           error:
             isolation.reason ??
-            "Antigravity cannot confirm enforceable 3-tool isolation for this session; refused to send PR data.",
+            "Antigravity is running in an unsafe mode for this session; refused to send PR data.",
         };
       }
 
