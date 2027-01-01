@@ -20,6 +20,7 @@
     "review-e2e": "electron-vite build && node scripts/review-e2e.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
     "@review-buddy/core": "workspace:*",
     "@review-buddy/viewer": "workspace:*",
     "@tailwindcss/vite": "^4.1.0",

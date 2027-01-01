@@ -252,7 +252,7 @@ export const MODULES: Module[] = [
       "main-github",
       "main-reviews",
     ],
-    packages: ["@anthropic-ai/claude-agent-sdk", "zod"],
+    packages: ["@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk", "zod"],
     node: true,
     can: ["env"],
   },

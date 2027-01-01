@@ -5,7 +5,12 @@
  */
 import { join } from "node:path";
 import { app, net, safeStorage } from "electron";
-import { ClaudeProvider, ProviderRegistry } from "../agent/index.ts";
+import {
+  ANTIGRAVITY_MIN_VERSION,
+  AntigravityProvider,
+  ClaudeProvider,
+  ProviderRegistry,
+} from "../agent/index.ts";
 import {
   findGh,
   findGits,
@@ -112,14 +117,22 @@ export async function createReviewStore(github: GitHubAuth): Promise<ReviewStore
 
 /** Only installed adapters are selectable. Never substitute one for a missing provider. */
 export function createProviders(settings: SettingsFile) {
+  const clientApp = `review-buddy-desktop/${app.getVersion()}`;
   const claude = new ClaudeProvider(
     {
       minVersion: __CLAUDE_CODE_MIN_VERSION__,
       chosen: settings.providerPath("claude"),
       modelStorage: claudeModelStorage(settings),
     },
-    `review-buddy-desktop/${app.getVersion()}`,
+    clientApp,
     () => import("@anthropic-ai/claude-agent-sdk"),
   );
-  return ProviderRegistry.load([claude], settings);
+  const antigravity = new AntigravityProvider(
+    {
+      minVersion: ANTIGRAVITY_MIN_VERSION,
+      chosen: settings.providerPath("antigravity"),
+    },
+    clientApp,
+  );
+  return ProviderRegistry.load([claude, antigravity], settings);
 }
