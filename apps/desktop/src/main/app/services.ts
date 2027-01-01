@@ -9,6 +9,7 @@ import {
   ANTIGRAVITY_MIN_VERSION,
   AntigravityProvider,
   ClaudeProvider,
+  CodexProvider,
   ProviderRegistry,
 } from "../agent/index.ts";
 import {
@@ -134,5 +135,6 @@ export function createProviders(settings: SettingsFile) {
     },
     clientApp,
   );
-  return ProviderRegistry.load([claude, antigravity], settings);
+  const codex = new CodexProvider(settings.providerPath("codex"));
+  return ProviderRegistry.load([claude, codex, antigravity], settings);
 }
