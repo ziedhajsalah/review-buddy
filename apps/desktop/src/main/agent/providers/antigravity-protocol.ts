@@ -2,7 +2,7 @@
  * Antigravity ACP protocol types, isolation/permission policy, progress parsing,
  * and error classification helpers.
  */
-import { AcpProcessError, AcpRpcError } from "../acp-client.ts";
+import { AcpRpcError } from "../acp-client.ts";
 import { compareVersions, parseAntigravityVersion } from "../antigravity-cli.ts";
 import { MCP_SERVER_NAME } from "../mcp-http-server.ts";
 import type { ReviewProgress } from "../review-tools.ts";
@@ -30,10 +30,7 @@ export interface AcpInitializeResult {
 
 export interface AcpSessionNewResult {
   sessionId: string;
-  modes?: {
-    currentModeId?: string;
-    availableModes?: Array<{ id: string; name?: string }>;
-  };
+  modes?: { currentModeId?: string; availableModes?: Array<{ id: string; name?: string }> };
   models?: {
     currentModelId?: string;
     availableModels?: Array<{ modelId?: string; id?: string; name?: string }>;
@@ -59,6 +56,7 @@ export interface AcpPermissionParams {
     title?: string;
     name?: string;
     kind?: string;
+    args?: unknown;
     rawInput?: unknown;
     _meta?: Record<string, unknown>;
   };
@@ -104,28 +102,18 @@ export function supportsHttpMcp(init: AcpInitializeResult): boolean {
 
 export function supportsSystemPromptAppend(init: AcpInitializeResult): boolean {
   const sp = init.agentCapabilities?._meta?.antigravity?.systemPrompt;
-  if (sp === true) return true;
-  return isRecord(sp) && sp.append === true;
+  return sp === true || (isRecord(sp) && sp.append === true);
 }
 
-/**
- * Picks the most restrictive mode advertised by `session/new`: prefers a strict
- * MCP-only mode if available, otherwise steps down from permissive modes (such
- * as `auto` or `accept-edits`) to `default` / Request Review mode.
- */
 export function findPreferredMode(session: AcpSessionNewResult): string | undefined {
   const available = session.modes?.availableModes ?? [];
   const isolated = available.find((m) => ISOLATED_MODES.has(m.id));
   if (isolated) return isolated.id;
-
   const current = session.modes?.currentModeId;
   if (current && BEST_EFFORT_MODES.includes(current as (typeof BEST_EFFORT_MODES)[number])) {
     return undefined;
   }
-  for (const preferred of BEST_EFFORT_MODES) {
-    if (available.some((m) => m.id === preferred)) return preferred;
-  }
-  return undefined;
+  return BEST_EFFORT_MODES.find((preferred) => available.some((m) => m.id === preferred));
 }
 
 /**
@@ -138,6 +126,18 @@ export function findPreferredMode(session: AcpSessionNewResult): string | undefi
  * rejecting all non-`review-buddy` `session/request_permission` calls), while
  * still failing closed if the session is stuck in a permission-bypass mode.
  */
+function hasStrictFlag(
+  initMeta: Record<string, unknown> | undefined,
+  sessionMeta: Record<string, unknown> | undefined,
+  key: string,
+  expected: unknown,
+): boolean {
+  return (
+    sessionMeta?.[key] === expected ||
+    (initMeta?.[key] === expected && sessionMeta?.[key] !== false)
+  );
+}
+
 export function assessSessionIsolation(
   init: AcpInitializeResult,
   session: AcpSessionNewResult,
@@ -149,27 +149,18 @@ export function assessSessionIsolation(
   if (currentMode && ISOLATED_MODES.has(currentMode)) {
     return { ok: true, strict: true, mechanism: `mode:${currentMode}` };
   }
-  if (
-    sessionMeta?.builtinToolsDisabled === true ||
-    (initMeta?.builtinToolsDisabled === true && sessionMeta?.builtinToolsDisabled !== false)
-  ) {
+  if (hasStrictFlag(initMeta, sessionMeta, "builtinToolsDisabled", true)) {
     return { ok: true, strict: true, mechanism: "builtinToolsDisabled" };
   }
   if (
-    sessionMeta?.toolIsolation === "mcp-only" ||
     sessionMeta?.toolIsolation === true ||
-    (initMeta?.toolIsolation === "mcp-only" && sessionMeta?.toolIsolation !== false)
+    hasStrictFlag(initMeta, sessionMeta, "toolIsolation", "mcp-only")
   ) {
     return { ok: true, strict: true, mechanism: "toolIsolation" };
   }
-  if (
-    sessionMeta?.requirePermissionForAllTools === true ||
-    (initMeta?.requirePermissionForAllTools === true &&
-      sessionMeta?.requirePermissionForAllTools !== false)
-  ) {
+  if (hasStrictFlag(initMeta, sessionMeta, "requirePermissionForAllTools", true)) {
     return { ok: true, strict: true, mechanism: "requirePermissionForAllTools" };
   }
-
   if (currentMode && UNSAFE_MODES.has(currentMode.toLowerCase())) {
     const version = init.agentInfo?.version ? ` (${init.agentInfo.version})` : "";
     return {
@@ -180,7 +171,6 @@ export function assessSessionIsolation(
         "and could not switch to a safer mode; Review Buddy refused to send PR data.",
     };
   }
-
   return {
     ok: true,
     strict: false,
@@ -211,6 +201,11 @@ export function isAllowedReviewToolPermission(
     if (server || tool) return false;
   }
 
+  if (call.name === "call_mcp_tool") {
+    const mcpCall = extractCallMcpTool(call.rawInput ?? call.args);
+    return mcpCall?.server === MCP_SERVER_NAME && !!mcpCall.tool && allowedTools.has(mcpCall.tool);
+  }
+
   for (const candidate of [call.name, call.title]) {
     const extracted = extractReviewBuddyToolName(candidate);
     if (extracted && allowedTools.has(extracted)) return true;
@@ -218,72 +213,76 @@ export function isAllowedReviewToolPermission(
   return false;
 }
 
+function extractCallMcpTool(
+  input: unknown,
+): { server?: string; tool?: string; args?: unknown } | undefined {
+  const rec = asRecord(input);
+  if (!rec) return undefined;
+  const server = stringOf(rec.ServerName ?? rec.serverName ?? rec.server_name ?? rec.server);
+  const tool = stringOf(rec.ToolName ?? rec.toolName ?? rec.tool_name ?? rec.tool);
+  if (!server && !tool) return undefined;
+  return { server, tool, args: rec.Arguments ?? rec.arguments };
+}
+
 function extractReviewBuddyToolName(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
-  const mcpPrefix = `mcp__${MCP_SERVER_NAME}__`;
-  if (trimmed.startsWith(mcpPrefix)) return trimmed.slice(mcpPrefix.length);
-  const slashPrefix = `${MCP_SERVER_NAME}/`;
-  if (trimmed.startsWith(slashPrefix)) return trimmed.slice(slashPrefix.length);
-  const colonPrefix = `${MCP_SERVER_NAME}:`;
-  if (trimmed.startsWith(colonPrefix)) return trimmed.slice(colonPrefix.length).trim();
-  return undefined;
+  for (const prefix of [
+    `mcp__${MCP_SERVER_NAME}__`,
+    `mcp_${MCP_SERVER_NAME}_`,
+    `${MCP_SERVER_NAME}/`,
+    `${MCP_SERVER_NAME}:`,
+  ]) {
+    if (trimmed.startsWith(prefix)) return trimmed.slice(prefix.length).trim();
+  }
+  const mcpCall = new RegExp(`^mcp\\(${MCP_SERVER_NAME}/([^)]+)\\)$`).exec(trimmed);
+  return mcpCall ? mcpCall[1]!.trim() : undefined;
 }
 
-export function approvePermission(params: AcpPermissionParams): Record<string, unknown> {
+function selectPermission(
+  params: AcpPermissionParams,
+  kinds: readonly string[],
+  fallback: RegExp,
+): Record<string, unknown> {
   const options = params.options ?? [];
-  const allow =
-    options.find((o) => o.kind === "allow_once") ??
-    options.find((o) => o.kind === "allow_always") ??
-    options.find((o) => /allow/i.test(o.optionId));
-  if (!allow) return { outcome: { outcome: "cancelled" } };
-  return { outcome: { outcome: "selected", optionId: allow.optionId } };
+  const picked =
+    kinds.reduce<AcpPermissionOption | undefined>(
+      (found, kind) => found ?? options.find((o) => o.kind === kind),
+      undefined,
+    ) ?? options.find((o) => fallback.test(o.optionId));
+  return picked
+    ? { outcome: { outcome: "selected", optionId: picked.optionId } }
+    : { outcome: { outcome: "cancelled" } };
 }
 
-export function rejectPermission(params: AcpPermissionParams): Record<string, unknown> {
-  const options = params.options ?? [];
-  const reject =
-    options.find((o) => o.kind === "reject_once") ??
-    options.find((o) => o.kind === "reject_always") ??
-    options.find((o) => /reject|deny/i.test(o.optionId));
-  if (!reject) return { outcome: { outcome: "cancelled" } };
-  return { outcome: { outcome: "selected", optionId: reject.optionId } };
-}
+export const approvePermission = (params: AcpPermissionParams) =>
+  selectPermission(params, ["allow_once", "allow_always"], /allow/i);
+
+export const rejectPermission = (params: AcpPermissionParams) =>
+  selectPermission(params, ["reject_once", "reject_always"], /reject|deny/i);
 
 export function extractSessionModel(session: AcpSessionNewResult): string | undefined {
-  if (typeof session.models?.currentModelId === "string" && session.models.currentModelId) {
-    return session.models.currentModelId;
-  }
-  const modelOpt = session.configOptions?.find((o) => o.id === "model");
-  if (typeof modelOpt?.currentValue === "string" && modelOpt.currentValue) {
-    return modelOpt.currentValue;
-  }
-  const metaModel = session._meta?.antigravity?.model;
-  return typeof metaModel === "string" && metaModel ? metaModel : undefined;
+  return (
+    stringOf(session.models?.currentModelId) ??
+    stringOf(session.configOptions?.find((o) => o.id === "model")?.currentValue) ??
+    stringOf(session._meta?.antigravity?.model)
+  );
 }
 
 export function extractUpdateModel(update: Record<string, unknown>): string | undefined {
-  const type = stringOf(update.sessionUpdate ?? update.type);
-  if (type === "config_option_update") {
-    const options = Array.isArray(update.configOptions) ? update.configOptions : [];
-    for (const item of options) {
-      if (isRecord(item) && item.id === "model" && typeof item.currentValue === "string") {
-        return item.currentValue;
-      }
-    }
+  if (stringOf(update.sessionUpdate ?? update.type) === "config_option_update") {
+    const opts = Array.isArray(update.configOptions) ? update.configOptions : [];
+    const found = opts.find((o) => isRecord(o) && o.id === "model");
+    if (isRecord(found) && typeof found.currentValue === "string") return found.currentValue;
   }
-  const meta = asRecord(asRecord(update._meta)?.antigravity);
-  if (typeof meta?.model === "string" && meta.model) return meta.model;
-  return undefined;
+  return stringOf(asRecord(asRecord(update._meta)?.antigravity)?.model);
 }
 
 export function extractMessageChunk(update: Record<string, unknown>): string | undefined {
-  const type = stringOf(update.sessionUpdate ?? update.type);
-  if (type !== "agent_message_chunk") return undefined;
+  if (stringOf(update.sessionUpdate ?? update.type) !== "agent_message_chunk") return undefined;
   const content = asRecord(update.content);
   if (content?.type === "text" && typeof content.text === "string") return content.text;
-  if (typeof update.text === "string") return update.text;
-  return undefined;
+  return typeof update.text === "string" ? update.text : undefined;
 }
 
 /**
@@ -300,11 +299,15 @@ export class AcpWritingWatcher {
     const type = stringOf(update.sessionUpdate ?? update.type);
     if (type !== "tool_call" && type !== "tool_call_update") return;
     const callId = stringOf(update.toolCallId) ?? "submit_review";
-    const name = extractReviewBuddyToolName(update.name ?? update.title);
-    const isSubmit =
-      name === "submit_review" ||
-      this.#announcedCalls.has(callId) ||
-      (typeof update.title === "string" && /\bsubmit_review\b/.test(update.title));
+    const mcpCall =
+      update.name === "call_mcp_tool"
+        ? extractCallMcpTool(update.rawInput ?? update.args)
+        : undefined;
+    const name =
+      mcpCall?.server === MCP_SERVER_NAME
+        ? mcpCall.tool
+        : extractReviewBuddyToolName(update.name ?? update.title);
+    const isSubmit = name === "submit_review" || this.#announcedCalls.has(callId);
     if (!isSubmit) return;
 
     if (!this.#announcedCalls.has(callId)) {
@@ -312,7 +315,7 @@ export class AcpWritingWatcher {
       this.progress({ phase: "writing", step: "Antigravity is writing the review" });
     }
 
-    const rawInput = update.rawInput;
+    const rawInput = mcpCall ? mcpCall.args : (update.rawInput ?? update.args);
     const json =
       typeof rawInput === "string"
         ? rawInput
@@ -358,20 +361,12 @@ export function classifyAntigravityError(
       message: `Antigravity could not complete the request (quota or service limit).\n${combined}`,
     };
   }
-  if (error instanceof AcpProcessError || error instanceof AcpRpcError) {
-    return { kind: "provider", message: combined };
-  }
   return { kind: "provider", message: combined };
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
   return isRecord(value) ? value : undefined;
 }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function stringOf(value: unknown): string | undefined {
-  return typeof value === "string" && value ? value : undefined;
-}
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const stringOf = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
